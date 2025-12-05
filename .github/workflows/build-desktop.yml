@@ -35,6 +35,14 @@ jobs:
           python -m pip install -r requirements.txt
           python -m pip install pyinstaller pillow pywebview pythonnet
 
+      - name: Pre-build tests
+        run: |
+          python tests/test_scoring.py
+          python tests/test_jobs.py
+          python tests/test_spice.py
+          python tests/test_knowledge_db.py
+          python tests/ci_smoke.py
+
       - name: Generate application icon
         run: python scripts/make_icon.py
 
@@ -67,17 +75,29 @@ jobs:
       - name: Build portable executable
         run: python -m PyInstaller --clean -y packaging/eda_agent_desktop.spec
 
+      - name: Ensure Inno Setup
+        shell: pwsh
+        run: |
+          $candidates = @(
+            "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
+            "C:\Program Files\Inno Setup 6\ISCC.exe"
+          )
+          if (-not ($candidates | Where-Object { Test-Path $_ })) {
+            Write-Host "Inno Setup not found, installing via Chocolatey..."
+            choco install innosetup -y --no-progress
+          }
+          $iscc = ($candidates | Where-Object { Test-Path $_ } | Select-Object -First 1)
+          if (-not $iscc) { $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source }
+          if (-not $iscc) { throw "ISCC.exe still unavailable after install." }
+          Write-Host "Using ISCC: $iscc"
+          "ISCC_PATH=$iscc" | Out-File -FilePath $env:GITHUB_ENV -Append
+
       - name: Compile Inno Setup installer
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist/installer | Out-Null
-          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
-          if (Test-Path $iscc) {
-            & $iscc "installer\EDA-Agent.iss"
-            if ($LASTEXITCODE -ne 0) { throw "ISCC failed with $LASTEXITCODE" }
-          } else {
-            Write-Host "::warning::ISCC.exe not found - installer step skipped, portable exe still built."
-          }
+          & $env:ISCC_PATH "installer\EDA-Agent.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with $LASTEXITCODE" }
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4

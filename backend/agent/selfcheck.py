@@ -27,6 +27,7 @@ from collections import defaultdict
 from .. import config
 from ..kicad_gen.symbols import get_symbol
 from .validator import validate_design, DesignError
+from .spice import simulate as simulate_spice
 
 # ---------------------------------------------------------------- 数据结构
 
@@ -434,6 +435,14 @@ def run_selfcheck(design, files, auto_fix_enabled=True):
     t0 = time.time()
     issues = check_netlist(design)
     power = simulate_power_on(design)
+    # v3.1：可选的 ngspice 电源轨工作点仿真。未安装 ngspice 时 available=False，
+    # 不阻塞自检，调用方以静态 BFS 结果为准。
+    spice = simulate_spice(design)
+    if spice.get("available") and spice.get("ok") is False:
+        issues.append(Issue("SPICE_OP_FAILED", "warning",
+                            "ngspice 工作点仿真未通过：%s"
+                            % "；".join(spice.get("errors", [])[:3]),
+                            data={"spice": spice.get("checks", [])}))
     kissues, kstats = check_kicad(files)
     issues += kissues
 
@@ -462,6 +471,7 @@ def run_selfcheck(design, files, auto_fix_enabled=True):
         "warning_count": len(warnings),
         "fixes": fixes,
         "power_on": power,
+        "spice": spice,
         "kicad": kstats,
         "summary": ("自检通过：%d 错误 / %d 警告，通电模拟正常"
                     % (len(errors), len(warnings)) if (not errors and power.get("ok"))

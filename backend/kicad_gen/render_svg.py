@@ -110,7 +110,7 @@ def _render_component(comp, cx, cy, sym, cell, idx):
     max_chars = max(8, int(w / 1.05))
     value_disp = value if len(value) <= max_chars else value[:max_chars - 1] + "…"
     return (
-        f'<g class="comp" data-i="{idx}">'
+        f'<g class="comp" data-i="{idx}" data-ref="{ref}">'
         f'<rect x="{_n(x)}" y="{_n(y)}" width="{_n(w)}" height="{_n(h)}" rx="1.8" class="card"/>'
         f'{g}{pins}'
         f'<text x="{_n(cx)}" y="{_n(y + 3.6)}" class="label ref" text-anchor="middle">{ref}</text>'

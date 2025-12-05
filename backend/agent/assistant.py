@@ -23,7 +23,7 @@ from .. import config
 from . import nlu
 from . import dialogue
 
-VERSION = "3.0.0"
+VERSION = "3.1.0"
 
 
 def _kb_count() -> int:
@@ -90,6 +90,8 @@ class Conversation:
         self.created_at = data.get("created_at", time.time())
         self.updated_at = data.get("updated_at", time.time())
         self.title = data.get("title", "新设计会话")
+        # v3.1：多用户骨架 —— 只按请求头 X-EDA-User 分账，不做鉴权
+        self.owner = data.get("owner") or "local"
         self.turns = list(data.get("turns", []))
         self.design = data.get("design")
         self.keywords_seen = list(data.get("keywords_seen", []))
@@ -175,7 +177,7 @@ class Conversation:
 
     def to_dict(self):
         return {
-            "id": self.id, "title": self.title,
+            "id": self.id, "title": self.title, "owner": self.owner,
             "created_at": self.created_at, "updated_at": self.updated_at,
             "turns": self.turns, "design": self.design,
             "keywords_seen": self.keywords_seen, "last_intent": self.last_intent,
@@ -187,7 +189,7 @@ class Conversation:
 
     def brief(self):
         return {
-            "id": self.id, "title": self.title,
+            "id": self.id, "title": self.title, "owner": self.owner,
             "created_at": self.created_at, "updated_at": self.updated_at,
             "turns": len(self.turns),
             "has_design": bool(self.design),
@@ -243,8 +245,8 @@ class SessionStore:
             self._sessions.pop(c.id, None)
 
     # -- 操作 --
-    def create(self):
-        c = Conversation()
+    def create(self, owner: str = "local"):
+        c = Conversation(data={"owner": owner or "local"})
         self._sessions[c.id] = c
         self._current_id = c.id
         self._trim()
@@ -265,8 +267,12 @@ class SessionStore:
             return self._sessions[cid]
         return None
 
-    def list(self):
-        return [c.brief() for c in sorted(self._sessions.values(), key=lambda x: -x.updated_at)]
+    def list(self, owner: str | None = None):
+        """owner 为 None 时返回全部（本机模式）；给了就只返回该用户的。"""
+        items = self._sessions.values()
+        if owner:
+            items = [c for c in items if (c.owner or "local") == owner]
+        return [c.brief() for c in sorted(items, key=lambda x: -x.updated_at)]
 
     def delete(self, cid):
         if cid in self._sessions:

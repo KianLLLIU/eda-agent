@@ -23,6 +23,7 @@ import re
 from collections import defaultdict
 
 from .. import knowledge as kb
+from .. import knowledge_db as kdb
 
 POWER_RE = re.compile(
     r"(VCC|VDD|VIN|VBAT|VBUS|VSYS|VOUT|3V3|5V|12V|24V|"
@@ -487,15 +488,41 @@ def _feature_audit(design: dict, requirement: str) -> list[tuple[str, str]]:
     }
 
     out = []
+    seen = set()
     for phrase, mode, tokens in _FEATURE_RULES:
+        # v3.1：从结构化知识库补充同义证据 token（失败不影响原规则）
+        try:
+            extra = kdb.expand_tokens(phrase)
+        except Exception:  # noqa: BLE001
+            extra = []
+        merged = tuple(dict.fromkeys(list(tokens) + list(extra)))
         if mode == "custom":
             ok = all(custom.get(t, False) for t in tokens)
             hits = [phrase] if ok else []
         else:
-            hits = [t for t in tokens if _hit(t) or t.upper() in cats]
+            hits = [t for t in merged if _hit(t) or t.upper() in cats]
             ok = (all(hits) if mode == "all" else bool(hits))
         if ok:
             out.append((phrase, "证据：" + "、".join(hits[:3])))
+            seen.add(phrase)
+
+    # v3.1：需求里出现、但规则表没登记的说法，用语义召回补一条。
+    # 阈值 0.78，只补有实际器件证据的项，避免把「相关」写成「已实现」。
+    try:
+        for hit in kdb.semantic_features(rt, top_k=3, min_score=0.78):
+            phrase = hit["phrase"]
+            if phrase in seen:
+                continue
+            hits = [t for t in hit["tokens"] if _hit(t)]
+            if hits:
+                out.append((phrase, "语义召回：" + "、".join(hits[:3])))
+                seen.add(phrase)
+        # 低置信度命中只进人工确认队列，不直接改判定
+        for hit in kdb.semantic_features(rt, top_k=5, min_score=0.6):
+            if 0.6 <= hit["score"] < 0.78 and len(rt) <= 60:
+                kdb.suggest_mapping(rt, hit["phrase"], hit["score"])
+    except Exception:  # noqa: BLE001
+        pass
     return out
 
 

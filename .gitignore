@@ -54,3 +54,7 @@ tools/pylibs/
 _*.py
 
 .dl.py
+
+# 测试日志与校准产物（可再生成）
+tests/_*.log
+tests/calibration_result.json

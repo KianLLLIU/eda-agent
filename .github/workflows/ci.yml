@@ -1,0 +1,55 @@
+name: CI
+
+# 每次 push / PR 跑离线快测：编译检查 + 评分单测 + 任务队列单测 + 冒烟。
+# 不调用真实 LLM，避免积分消耗与网络抖动卡住门禁。
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Compile check
+        run: python -m compileall -q backend
+
+      - name: Scoring unit tests
+        run: python tests/test_scoring.py
+
+      - name: Job queue unit tests
+        run: python tests/test_jobs.py
+
+      - name: SPICE layer unit tests
+        run: python tests/test_spice.py
+
+      - name: Knowledge base unit tests
+        run: python tests/test_knowledge_db.py
+
+      - name: Local model router tests
+        run: python tests/test_local_model.py
+
+      - name: Workspace / sync / multi-user tests
+        run: python tests/test_workspace.py
+
+      - name: Offline smoke
+        run: python tests/ci_smoke.py
