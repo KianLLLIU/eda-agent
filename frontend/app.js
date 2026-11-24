@@ -445,22 +445,27 @@
       removeTyping();
 
       state.sessionId = d.session_id;
+      var isKnowledge = (d.intent === 'knowledge');
       if (d.result) {
         allStepsDone();
         renderResult(d.result);
         var vb = $('#btnVersion');
         if (vb) { vb.hidden = false; vb.textContent = 'v' + (d.result.iteration || 1) + ' 历史'; }
       } else {
+        // v2.6：知识问答不走「生成五步」流程，立即复位步骤条
         resetSteps();
       }
+      if (isKnowledge) setStageBadge('知识问答');
       // v2.5 需求理解卡：把跨轮累积的需求展示给用户
       if (d.analysis && d.analysis.requirement) renderRequirement(d.analysis.requirement);
 
       addMessage('assistant', d.reply || '已处理。');
       renderSuggestions(d.suggestions);
       handleActions(d.actions);
-      $('#hintText').textContent = d.has_design ? '可继续输入修改指令，或描述新电路' : '输入需求后回车发送';
-      toast(d.result ? (d.intent === 'revise' ? '电路已更新' : '电路生成完成') : '已响应');
+      $('#hintText').textContent = isKnowledge ? '可继续提问，或描述电路需求让我画图'
+        : (d.has_design ? '可继续输入修改指令，或描述新电路' : '输入需求后回车发送');
+      toast(isKnowledge ? '已解答（电子技术知识库）'
+        : (d.result ? (d.intent === 'revise' ? '电路已更新' : '电路生成完成') : '已响应'));
     } catch (err) {
       clearInterval(stepTimer);
       removeTyping();

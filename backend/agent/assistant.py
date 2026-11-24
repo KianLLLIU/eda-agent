@@ -23,7 +23,17 @@ from .. import config
 from . import nlu
 from . import dialogue
 
-VERSION = "2.5.0"
+VERSION = "2.6.0"
+
+
+def _kb_count() -> int:
+    """内置电子技术知识条目数（v2.6）。"""
+    try:
+        from .. import knowledge as kb
+        return len(kb.KNOWLEDGE)
+    except Exception:
+        return 32
+
 
 ASSISTANT_PROFILE = {
     "name": "W",
@@ -46,6 +56,7 @@ CAPABILITIES = [
     {"icon": "chip", "title": "KiCad 工程导出", "desc": "生成 .kicad_sch / .kicad_pcb / .kicad_pro + 库表 + BOM + NETLIST，可一键唤起本机 KiCad"},
     {"icon": "doc", "title": "自动报告", "desc": "同步产出工作汇报、操作指南、硬件需求三份 Markdown 文档"},
     {"icon": "eye", "title": "实时构图与解释", "desc": "元件逐个摆放、连线逐条绘制的动画；可切换三种板色，能解释电路工作原理"},
+    {"icon": "book", "title": "电子技术知识库", "desc": "v2.6 蒸馏 32 条电子技术知识（器件/电源/接口/设计常识），问原理、区别、选型都能专业作答，断网也能用"},
 ]
 
 WORKFLOW = [
@@ -59,7 +70,8 @@ WORKFLOW = [
 TIPS = [
     "描述里带上「功能 + 电压 + 关键器件」，生成结果会准很多。",
     "生成后直接说修改指令即可迭代，例如「把限流电阻改成 330Ω」。",
-    "没有网络时会自动降级到离线模板，功能照样可用。",
+    "可以直接问电子技术问题，例如「LDO 和 DCDC 有什么区别」「什么是上拉电阻」。",
+    "没有网络时会自动降级到离线模板与内置知识库，功能照样可用。",
     "点左侧快捷卡片可以一键填入示例需求。",
 ]
 
@@ -313,6 +325,7 @@ def greeting(status=None):
         "· 做一个 5V 转 3.3V 的 LDO 稳压电路，带输入输出滤波电容",
         "· 设计一个 LED 闪烁最小系统，加晶振和复位",
         "· 生成后直接说「把 C1 换成 100nF」就能改图",
+        "· 也能问我电子技术问题，比如「LDO 和 DCDC 有什么区别」",
         "",
         "输入「查看帮助」看全部能力，也可以点下方快捷卡片一键开始。",
     ]
@@ -390,6 +403,63 @@ def explain_design(design: dict) -> str:
 
 
 # ---------------------------------------------------------------------------
+# v2.6：电子技术知识问答（蒸馏知识库 + 在线 LLM 增强）
+# ---------------------------------------------------------------------------
+def knowledge_reply(message: str, status: dict | None = None) -> dict:
+    """回答电子技术知识问题。
+
+    离线：直接从蒸馏知识库检索并组织成结构化 Markdown（零依赖、断网可用）；
+    在线：把检索到的条目作为可信上下文注入 LLM，让回答更自然完整但不偏离事实。
+    返回 {reply, suggestions, hits, mode}
+    """
+    from .. import knowledge as kb
+
+    status = status or {}
+    hits = kb.search(message, top_n=2)
+
+    # ---- 在线增强：LLM 基于知识库回答 ----
+    mode = status.get("llm_mode", "none")
+    if hits and mode in ("custom", "free"):
+        try:
+            from .llm import LLMClient
+            client = LLMClient()
+            if client.available:
+                system_prompt = (
+                    "你是资深硬件电子工程师 W，擅长用通俗、准确、可落地的方式解答电子技术问题。"
+                    "要求：先给结论再解释；必要时给公式和典型取值；用中文；控制在 400 字以内；"
+                    "用 Markdown 排版（小标题 / 要点符号）。优先依据下面提供的知识库条目，"
+                    "可以补充你自身的知识让它更完整，但不要与条目内容矛盾。"
+                )
+                user_prompt = kb.llm_context(hits) + "\n\n【用户的问题】" + message
+                content = client.chat([
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt},
+                ], temperature=0.3, json_mode=False)
+                if content and content.strip():
+                    reply = content.strip()
+                    reply += "\n\n---\n> 📚 参考内置知识库：" + "、".join(h["title"] for h in hits)
+                    suggestions = []
+                    for h in hits:
+                        for nxt in h.get("next", []):
+                            if nxt not in suggestions:
+                                suggestions.append(nxt)
+                    return {"reply": reply, "suggestions": suggestions[:4],
+                            "hits": hits, "mode": "llm+kb"}
+        except Exception:
+            pass  # 在线失败自动降级到离线知识库
+
+    # ---- 离线：知识库条目直接组织回答 ----
+    reply = kb.format_answer(message, hits)
+    suggestions = []
+    for h in hits:
+        for nxt in h.get("next", []):
+            if nxt not in suggestions:
+                suggestions.append(nxt)
+    return {"reply": reply, "suggestions": suggestions[:4],
+            "hits": hits, "mode": "offline-kb"}
+
+
+# ---------------------------------------------------------------------------
 # 动态回复生成
 # ---------------------------------------------------------------------------
 def build_reply(analysis: dict, ctx: dict) -> dict:
@@ -417,6 +487,8 @@ def build_reply(analysis: dict, ctx: dict) -> dict:
         ] + ["· **%s** — %s" % (c["title"], c["desc"]) for c in CAPABILITIES] + [
             "",
             "**快捷指令**：生成电路 / 改参数 / 解释 / 导出 / 新建 / 套模板 / 换风格 / 查状态，直接说就行。",
+            "**电子技术问答**：直接问「什么是上拉电阻」「LDO 和 DCDC 区别」「去耦电容怎么选」，"
+            "内置 %d 条蒸馏知识，断网也能答。" % _kb_count(),
             "**支持的说法**：中英文混输、口语化表达、简写别名（如 LDO、MCU、100nF、330Ω）都能识别。",
             "",
             "不确定怎么开始？点一张快捷卡片，或者说「做一个 5V 转 3.3V 的 LDO 稳压电路」。",

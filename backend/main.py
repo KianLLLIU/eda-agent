@@ -554,6 +554,29 @@ def chat(req: ChatRequest):
     intent = analysis["intent"]["name"]
     status_info = _status_dict()
 
+    # v2.6：电子技术知识问答 —— 必须最前面短路，绝不累积进需求档案、绝不触发绘图
+    if intent == "knowledge":
+        kp = assistant.knowledge_reply(message, status_info)
+        conv.add_turn("user", message, {"intent": "knowledge"})
+        conv.add_turn("assistant", kp["reply"], {"intent": "knowledge"})
+        STORE.commit()
+        return {
+            "reply": kp["reply"],
+            "suggestions": kp["suggestions"],
+            "actions": [],
+            "intent": "knowledge",
+            "intent_label": "电子技术问答",
+            "analysis": analysis,
+            "result": None,
+            "changes": [],
+            "session": conv.brief(),
+            "session_id": conv.id,
+            "has_design": has_design,
+            "knowledge": {"hits": [
+                {"id": h["id"], "title": h["title"], "cat": h["cat"], "score": h.get("score")}
+                for h in kp["hits"]], "mode": kp["mode"]},
+        }
+
     # v2.5：跨轮需求累积 —— 从日常对话的碎片里拼需求档案
     conv.remember_requirement(analysis, message)
     want_design, want_reason = dialogue.wants_design(message, analysis, conv.requirement, has_design)
@@ -677,6 +700,32 @@ def chat(req: ChatRequest):
 @app.get("/api/templates")
 def templates():
     return {"templates": list_templates()}
+
+
+# ---------------------------------------------------------------------------
+# v2.6：电子技术知识库（浏览 / 检索）
+# ---------------------------------------------------------------------------
+@app.get("/api/knowledge")
+def knowledge_overview():
+    """知识库总览：条目总数、分类、每个分类的标题列表。"""
+    from . import knowledge as kb
+    by_cat: dict = {}
+    for item in kb.KNOWLEDGE:
+        by_cat.setdefault(item["cat"], []).append({
+            "id": item["id"], "title": item["title"],
+            "short": item["short"], "aliases": item["aliases"][:3],
+        })
+    return {"total": len(kb.KNOWLEDGE), "categories": kb.categories(), "items": by_cat}
+
+
+@app.post("/api/knowledge/search")
+def knowledge_search(req: dict):
+    """检索知识库（ publice 给前端做联想 / 直接查）。"""
+    from . import knowledge as kb
+    q = str((req or {}).get("query", "")).strip()
+    hits = kb.search(q, top_n=int((req or {}).get("top_n", 3)))
+    return {"query": q, "hits": hits,
+            "answer": kb.format_answer(q, hits) if q else ""}
 
 
 @app.post("/api/template")

@@ -182,6 +182,14 @@ INTENTS = [
                      "电路", "原理图", "pcb", "schematic"],
         "patterns": [],
     },
+    {
+        # v2.6：电子技术知识问答 —— 与「画图」严格区分，由 is_knowledge_question() 精确判定
+        "name": "knowledge", "label": "电子技术问答", "weight": 6,
+        "keywords": ["什么是", "什么叫", "为什么", "有什么区别", "有何区别", "区别", "原理",
+                     "怎么选", "如何选", "选型", "什么意思", "有什么用", "作用", "能不能",
+                     "如何", "怎样", "吗", "呢"],
+        "patterns": [],
+    },
 ]
 
 # 快捷指令（前端快捷卡片 / 帮助文本共用）
@@ -216,6 +224,13 @@ QUICK_COMMANDS = [
     {"group": "其他操作", "icon": "help", "text": "解释一下当前电路的工作原理", "label": "解释电路"},
     {"group": "其他操作", "icon": "help", "text": "查看帮助", "label": "查看能力"},
     {"group": "其他操作", "icon": "help", "text": "导出当前设计的 Markdown 报告", "label": "导出报告"},
+    # ---- v2.6 电子技术知识问答 ----
+    {"group": "电子技术问答", "icon": "book", "text": "什么是上拉电阻？", "label": "上拉电阻"},
+    {"group": "电子技术问答", "icon": "book", "text": "LDO 和 DCDC 有什么区别？", "label": "LDO vs DCDC"},
+    {"group": "电子技术问答", "icon": "book", "text": "去耦电容应该怎么用？", "label": "去耦电容"},
+    {"group": "电子技术问答", "icon": "book", "text": "为什么继电器要加续流二极管？", "label": "续流二极管"},
+    {"group": "电子技术问答", "icon": "book", "text": "I2C 为什么要加上拉电阻？", "label": "I2C 上拉"},
+    {"group": "电子技术问答", "icon": "book", "text": "单片机最小系统包括哪些部分？", "label": "最小系统"},
 ]
 
 # ---------------------------------------------------------------------------
@@ -461,6 +476,43 @@ def extract_entities(text: str) -> dict:
     return ents
 
 
+# v2.6：知识问答的精确判定标志——与「画图指令」严格区分
+_KNOWLEDGE_Q = (
+    "什么是", "什么叫", "是什么", "为什么", "有何区别", "有什么区别",
+    "什么区别", "的区别", "怎么选", "如何选", "选型", "什么意思",
+    "有什么用", "什么作用", "的作用", "工作原理", "的原理", "原理是",
+    "能不能", "可不可以", "如何工作", "怎样工作", "怎么工作", "怎么理解",
+    # v2.6.1：「解释/讲讲 + 通用知识主题」也算知识问答（指向当前电路的由 _SELF_REF 排除，走 explain）
+    "解释一下", "讲一下", "讲讲", "讲解", "介绍", "说说",
+)
+_DRAW_VERBS = (
+    "做一个", "画一个", "设计一个", "生成", "搭建", "帮我做", "来一个",
+    "画个", "绘制", "出图", "画吧", "添加", "增加", "换成", "改成",
+)
+_SELF_REF = ("当前电路", "这个电路", "我画的", "刚才的电路", "上面这个电路", "本电路", "这张图", "这块板")
+
+
+def is_knowledge_question(text: str, has_design: bool = False) -> bool:
+    """判断是不是在问电子技术知识（而非下达画图/改图指令）。
+
+    精准识别「问句」+「排除绘图动词」+「排除指向当前电路的解释请求」。
+    v2.6：知识问答与绘图严格隔离，避免误触发出图、避免污染需求档案。
+    """
+    norm = _normalize(text)
+    if not norm:
+        return False
+    has_q = any(q in norm for q in _KNOWLEDGE_Q)
+    if not has_q and not (norm.rstrip().endswith("?") or norm.rstrip().endswith("？")):
+        return False
+    # 明确绘图/改图动词优先 → 不是知识问答
+    if any(v in norm for v in _DRAW_VERBS):
+        return False
+    # 指向当前电路且要求解释 → 交给 explain 意图
+    if has_design and any(r in norm for r in _SELF_REF):
+        return False
+    return True
+
+
 def classify_intent(text: str, has_design: bool = False) -> dict:
     """加权意图分类，返回 {name, label, score, confidence, matched}"""
     norm = _normalize(text)
@@ -590,6 +642,9 @@ def _suggestions(analysis: dict, has_design: bool) -> list[str]:
         out.append("查看模板库")
     elif intent == "reset":
         out.append("做一个 5V 转 3.3V 的 LDO 稳压电路")
+    elif intent == "knowledge":
+        out.append("它们分别适合什么场景")
+        out.append("实际电路里怎么用")
     return out[:4]
 
 
@@ -611,6 +666,15 @@ def analyze(text: str, has_design: bool = False) -> dict:
     text = raw_text(text)
     norm = _normalize(text)
     intent = classify_intent(text, has_design=has_design)
+
+    # v2.6：知识问答优先判定。必须在 classify_intent 之后、需求累积之前锁定，
+    # 否则「什么是上拉电阻」含「电阻」等词会被误判成 generate，污染需求档案。
+    if is_knowledge_question(text, has_design=has_design):
+        intent = {
+            "name": "knowledge", "label": "电子技术问答", "score": 8,
+            "matched": ["知识问句"], "confidence": 0.9,
+        }
+
     keywords = recognize_keywords(text)
     entities = extract_entities(text)
     tpl_name, tpl_candidates = match_template(text)
