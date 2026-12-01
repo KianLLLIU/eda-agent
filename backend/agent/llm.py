@@ -16,16 +16,17 @@ class LLMError(Exception):
 
 
 class LLMClient:
-    """极简 OpenAI 兼容 chat.completions 客户端
+    """多通道 chat.completions 客户端
 
-    三级能力：
-      1. 自定义 API key（DeepSeek/OpenAI/通义/Ollama 等）
-      2. 免费在线 LLM（BlockRun 托管开源模型，无需 key，每个用户开箱即用）
-      3. 均不可用时抛出 LLMError，由上层降级到离线模板
+    四级能力（按优先级）：
+      1. WorkBuddy 云服务 keyless LLM（消耗账户积分，Hy4 flash 等）
+      2. 自定义 API key（DeepSeek/OpenAI/通义/Ollama 等）
+      3. 免费在线 LLM（BlockRun 托管开源模型，无需 key）
+      4. 均不可用时抛出 LLMError，由上层降级到离线模板
     """
 
     def __init__(self, api_key=None, base_url=None, model=None, timeout=None):
-        # 读动态配置：前端「设置」面板可在不重启的情况下切换模型 / Key / 免费 LLM 开关
+        # 读动态配置：前端「设置」面板可在不重启的情况下切换模型 / Key / 通道
         s = config.llm_settings()
         self.api_key = api_key or s["api_key"]
         self.base_url = (base_url or s["base_url"]).rstrip("/")
@@ -34,14 +35,28 @@ class LLMClient:
         self.free_enabled = not s["no_free_llm"]
         self.free_base_url = s["free_base_url"]
         self.free_model = s["free_model"]
+        # WorkBuddy keyless LLM（用户数据目录的 workbuddy.json，不进仓库）
+        self.wb_enabled = bool(s["use_workbuddy"])
+        self.wb_endpoint = s["workbuddy_endpoint"].rstrip("/")
+        self.wb_key = s["workbuddy_key"]
+        self.wb_model = s["workbuddy_model"]
+        # WorkBuddy reasoning 模型生成完整设计 JSON 较慢，至少给 180 秒
+        if self.wb_enabled:
+            self.timeout = max(self.timeout, 180.0)
+
+    @property
+    def workbuddy_ready(self) -> bool:
+        return self.wb_enabled and bool(self.wb_endpoint and self.wb_key)
 
     @property
     def available(self) -> bool:
-        return bool(self.api_key) or self.free_enabled
+        return self.workbuddy_ready or bool(self.api_key) or self.free_enabled
 
     @property
     def mode(self) -> str:
-        """'custom'（自定义 key）/ 'free'（免费在线 LLM）/ 'none'"""
+        """'workbuddy' / 'custom' / 'free' / 'none'"""
+        if self.workbuddy_ready:
+            return "workbuddy"
         if self.api_key:
             return "custom"
         if self.free_enabled:
@@ -50,11 +65,13 @@ class LLMClient:
 
     def chat(self, messages, temperature=0.2, json_mode=True, retries=2):
         """调用 chat.completions，返回文本内容。json_mode 时要求模型返回 JSON。"""
+        if self.workbuddy_ready:
+            return self._chat_workbuddy(messages, temperature, json_mode)
         if self.api_key:
             return self._chat_custom(messages, temperature, json_mode)
         if self.free_enabled:
             return self._chat_free(messages, temperature, json_mode, retries)
-        raise LLMError("未配置 LLM（可在「设置」中填入 API Key，或开启免费在线 LLM）")
+        raise LLMError("未配置 LLM（可在「设置」中切换 WorkBuddy / 自定义 Key / 免费在线）")
 
     def chat_json(self, messages, temperature=0.1, retries=2, json_mode=True):
         """调用 LLM 并要求返回 JSON 文本。
@@ -84,6 +101,54 @@ class LLMClient:
             return text2
         except LLMError:
             return text  # 交回上层 extract_json 抛原始错误并降级
+
+    def _chat_workbuddy(self, messages, temperature, json_mode):
+        """WorkBuddy 云服务 keyless LLM（消耗账户积分）。
+
+        与自定义/免费通道不同：只支持 SSE 流式，鉴权头 x-wb-webapp-access-key。
+        收集 content delta；reasoning_content 单独丢弃（Hy4 类推理模型思维链）。
+        """
+        import json as _json
+        url = self.wb_endpoint + "/.cloud/llm/chat/completions"
+        payload = {
+            "model": self.wb_model,
+            "messages": messages,
+            "stream": True,
+            "temperature": temperature,
+        }
+        if json_mode:
+            payload["response_format"] = {"type": "json_object"}
+        headers = {
+            "Content-Type": "application/json",
+            "User-Agent": "EDA-Agent/2.7",
+            "x-wb-webapp-access-key": self.wb_key,
+        }
+        try:
+            with httpx.Client(timeout=self.timeout) as client:
+                with client.stream("POST", url, json=payload, headers=headers) as resp:
+                    if resp.status_code != 200:
+                        body = resp.read().decode("utf-8", "ignore")[:300]
+                        raise LLMError("WorkBuddy LLM HTTP %d: %s" % (resp.status_code, body))
+                    content_parts = []
+                    for line in resp.iter_lines():
+                        if not line or not line.startswith("data:"):
+                            continue
+                        data = line[5:].strip()
+                        if data == "[DONE]":
+                            break
+                        try:
+                            chunk = _json.loads(data)
+                            delta = chunk.get("choices", [{}])[0].get("delta", {}) or {}
+                            if delta.get("content"):
+                                content_parts.append(delta["content"])
+                        except Exception:
+                            continue
+                    text = "".join(content_parts)
+                    if not text:
+                        raise LLMError("WorkBuddy LLM 返回为空")
+                    return text
+        except httpx.HTTPError as e:
+            raise LLMError("WorkBuddy LLM 网络错误: %s" % e) from e
 
     def _chat_custom(self, messages, temperature, json_mode):
         payload = {

@@ -678,6 +678,38 @@ def analyze(text: str, has_design: bool = False) -> dict:
     keywords = recognize_keywords(text)
     entities = extract_entities(text)
     tpl_name, tpl_candidates = match_template(text)
+
+    # v2.8：口语化场景推理——用户说生活语言（"起夜怕黑"）也能推断出电路需求。
+    # 推断结果并入关键词/实体，让跨轮档案和模板匹配都能"听懂"。
+    from . import colloquial
+    colloquial_hits = colloquial.infer(text)
+    if colloquial_hits:
+        known = {(k["term"], k["category"]) for k in keywords}
+        for k in colloquial.to_keywords(text):
+            if (k["term"], k["category"]) not in known:
+                keywords.append(k)
+                known.add((k["term"], k["category"]))
+        for v in colloquial.to_entities(text).get("voltage", []):
+            if v not in entities["voltage"]:
+                entities["voltage"].append(v)
+        # 用户明确想要某个东西 + 推断出全新场景 → 视为「生成新电路」而非改旧板
+        # （"花盆忘浇水" 在已有板子时不该被当成 "修改电路"）
+        # 场景规则本身已足够具体（触发词就是生活需求信号），无需再要"想要"字样
+        new_scene = intent["name"] in ("unknown", "chat", "revise", "explain")
+        if new_scene and (colloquial.wants_design(text) or len(colloquial_hits) >= 1):
+            intent = {
+                "name": "generate", "label": "口语化需求(推断)", "score": 6,
+                "matched": [h["function"] for h in colloquial_hits[:2]], "confidence": 0.75,
+            }
+        # 场景建议的模板参与匹配（即便原文没出现专业词）
+        for h in colloquial_hits:
+            tpl = h.get("template")
+            if tpl and tpl not in [x.get("name") for x in tpl_candidates]:
+                tpl_candidates.append({"name": tpl, "score": 6,
+                                       "reason": "口语场景推断：" + h["function"]})
+        tpl_candidates.sort(key=lambda x: -(x.get("score", 0) or 0))
+        tpl_name = tpl_name or (tpl_candidates[0].get("name") if tpl_candidates else "")
+
     rich = len(keywords) >= 2 or bool(entities["values"])
 
     result = {
@@ -687,6 +719,8 @@ def analyze(text: str, has_design: bool = False) -> dict:
         "keywords": keywords,
         "entities": entities,
         "template": {"best": tpl_name, "candidates": tpl_candidates},
+        "colloquial": colloquial.summary(text) if colloquial_hits else "",
+        "colloquial_expanded": colloquial.to_requirement(text) if colloquial_hits else "",
         "summary": "",
         "suggestions": [],
         "needs_clarification": False,
@@ -725,6 +759,10 @@ def to_prompt_hint(analysis: dict) -> str:
         if ents.get(key):
             lines.append(f"- {label}：" + "、".join(ents[key][:6]))
     lines.append("- 理解摘要：" + analysis["summary"])
+    if analysis.get("colloquial"):
+        lines.append("- 口语场景推断：" + analysis["colloquial"])
+        lines.append("- 用户原始说法：" + analysis.get("text", "") +
+                     "（请按推断出的专业需求选型，但保留用户提到的个性化要求）")
     if analysis["clarifying_question"]:
         lines.append("- 注意：需求信息偏少，请采用最常见、最稳妥的工业实践补全细节。")
     lines.append("【根据以上理解输出电路设计 JSON，参数值必须与识别结果一致】")

@@ -644,10 +644,13 @@
       if (!$('#mdlModel').value) $('#mdlModel').value = s.model || '';
       $('#mdlTimeout').value = s.timeout || 90;
       $('#mdlNoFree').checked = !!s.no_free_llm;
-      $('#mdlCurBase').textContent = s.base_url || '—';
-      $('#mdlCurModel').textContent = s.model || '—';
-      $('#mdlCurKey').textContent = s.api_key_set ? '已配置（仅内存）' : '未配置';
-      $('#mdlCurMode').textContent = s.llm_mode || (s.api_key_set ? '自定义 Key' : '免费在线');
+      var wbcb = $('#mdlUseWorkbuddy'); if (wbcb) wbcb.checked = !!s.use_workbuddy;
+      var wbsel = $('#mdlWbModel'); if (wbsel) wbsel.value = s.workbuddy_model || 'fast-model';
+      $('#mdlCurBase').textContent = s.use_workbuddy ? (s.workbuddy_ready ? 'WorkBuddy 云服务' : '未就绪') : (s.base_url || '—');
+      $('#mdlCurModel').textContent = s.use_workbuddy ? (s.workbuddy_model || 'hy4std') : (s.model || '—');
+      $('#mdlCurKey').textContent = s.use_workbuddy ? '免 Key（消耗积分）' : (s.api_key_set ? '已配置（仅内存）' : '未配置');
+      $('#mdlCurMode').textContent = s.use_workbuddy ? 'WorkBuddy Hy4 flash（积分）'
+        : (s.llm_mode || (s.api_key_set ? '自定义 Key' : '免费在线'));
       // 高亮匹配的预设
       $$('#modelPresets .preset-card').forEach(function (b) {
         b.classList.toggle('active', b.dataset.base === s.base_url);
@@ -663,11 +666,14 @@
   }
 
   function collectModelPayload(includeKey) {
+    var wbcb = $('#mdlUseWorkbuddy');
     var p = {
       base_url: $('#mdlBaseUrl').value.trim(),
       model: $('#mdlModel').value.trim(),
       timeout: Number($('#mdlTimeout').value) || 90,
-      no_free_llm: $('#mdlNoFree').checked
+      no_free_llm: $('#mdlNoFree').checked,
+      use_workbuddy: wbcb ? wbcb.checked : false,
+      workbuddy_model: ($('#mdlWbModel') || {}).value || 'fast-model'
     };
     if (includeKey) {
       var key = $('#mdlApiKey').value.trim();
@@ -701,8 +707,8 @@
 
   async function saveModelConfig() {
     var payload = collectModelPayload(true);
-    if (!payload.base_url || !payload.model) {
-      showModelResult('请先填写接口地址和模型 ID', false); return;
+    if (!payload.use_workbuddy && (!payload.base_url || !payload.model)) {
+      showModelResult('请先填写接口地址和模型 ID，或开启 WorkBuddy 积分模型', false); return;
     }
     try {
       await api('/api/settings', { method: 'POST', body: payload });
@@ -1184,7 +1190,8 @@
       var s = await api('/api/status');
       var c = $('#chipLlm');
       c.className = 'chip';
-      if (s.llm_mode === 'custom') { c.classList.add('ok'); c.querySelector('.chip-txt').textContent = 'LLM · ' + (s.llm_model || '自定义'); }
+      if (s.llm_mode === 'workbuddy') { c.classList.add('ok'); c.querySelector('.chip-txt').textContent = 'LLM · Hy4 flash（积分）'; }
+      else if (s.llm_mode === 'custom') { c.classList.add('ok'); c.querySelector('.chip-txt').textContent = 'LLM · ' + (s.llm_model || '自定义'); }
       else if (s.llm_mode === 'free') { c.classList.add('ok'); c.querySelector('.chip-txt').textContent = '免费在线 LLM'; }
       else { c.classList.add('warn'); c.querySelector('.chip-txt').textContent = '离线模板模式'; }
       $('#verBadge').textContent = 'v' + (s.version || '2.0');

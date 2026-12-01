@@ -382,6 +382,19 @@
       </div>
 
       <div class="settings-section">
+        <h3>WorkBuddy 积分模型（推荐）</h3>
+        <label class="checkbox-row"><input type="checkbox" id="mdlUseWorkbuddy" /> <span>使用 WorkBuddy Hy4 flash（消耗账户积分，无需 API Key）</span></label>
+        <label class="field-label" style="margin-top:8px">模型档位</label>
+        <select class="field-input" id="mdlWbModel">
+          <option value="fast-model">快速（推荐 · 约 18 秒 · 0.15×）</option>
+          <option value="hy4std">Hy4 旗舰（推理更久 · 0.29×）</option>
+          <option value="default">默认（0.15×）</option>
+          <option value="balanced-model">均衡（0.50×）</option>
+        </select>
+        <p class="field-hint" style="margin:6px 0 0">开启后优先走 WorkBuddy 云服务；未开启时才用下面的自定义 Key / 免费模型。所有调用都消耗你的 WorkBuddy 积分。</p>
+      </div>
+
+      <div class="settings-section">
         <h3>连接参数</h3>
         <label class="field-label">接口地址 (Base URL)</label>
         <input class="field-input" id="mdlBaseUrl" placeholder="https://api.hunyuan.cloud.tencent.com/v1" autocomplete="off" />

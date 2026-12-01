@@ -31,7 +31,7 @@ OUTPUT_DIR = os.environ.get("EDA_AGENT_OUTPUT", DEFAULT_OUTPUT)
 USER_DATA_DIR = os.environ.get("EDA_AGENT_DATA", os.path.join(os.path.expanduser("~"), ".eda-agent"))
 
 APP_NAME = "EDA Agent"
-APP_VERSION = "2.7.0"
+APP_VERSION = "2.8.0"
 IS_FROZEN = _is_frozen()
 
 # 应用安装目录（exe 所在目录）。打包后外部工具（Java/Freerouting）装在这里，
@@ -44,9 +44,27 @@ APP_DIR = (os.path.dirname(sys.executable) if _is_frozen()
 # ---------------------------------------------------------------------------
 RUNTIME: dict = {}
 _SETTINGS_FILE = os.path.join(USER_DATA_DIR, "settings.json")
+# WorkBuddy 云服务凭据（keyless LLM，消耗账户积分）——存用户数据目录，绝不进 git 仓库
+_WORKBUDDY_FILE = os.path.join(USER_DATA_DIR, "workbuddy.json")
 # 允许持久化到磁盘的非敏感项；API Key 只保留在内存中，不落盘
 PERSISTENT_KEYS = ("base_url", "model", "no_free_llm", "timeout",
-                   "auto_preview", "theme", "kicad_path")
+                   "auto_preview", "theme", "kicad_path", "use_workbuddy")
+
+
+def _load_workbuddy():
+    """读取 WorkBuddy 云服务配置。文件由 setup 写入 ~/.eda-agent，不入仓库。"""
+    try:
+        if os.path.isfile(_WORKBUDDY_FILE):
+            import json
+            with open(_WORKBUDDY_FILE, "r", encoding="utf-8") as f:
+                d = json.load(f)
+            RUNTIME.setdefault("workbuddy_endpoint", d.get("endpoint", ""))
+            RUNTIME.setdefault("workbuddy_key", d.get("publishableKey", ""))
+            RUNTIME.setdefault("workbuddy_model", d.get("model", "hy4std"))
+            if "enabled" in d:
+                RUNTIME.setdefault("use_workbuddy", bool(d["enabled"]))
+    except Exception:
+        pass
 
 
 def _load_settings():
@@ -65,7 +83,7 @@ def _load_settings():
 def apply_settings(data: dict) -> dict:
     """应用前端设置，返回当前生效配置（脱敏）"""
     for key in ("api_key", "base_url", "model", "timeout", "no_free_llm",
-                "auto_preview", "theme", "kicad_path"):
+                "auto_preview", "theme", "kicad_path", "use_workbuddy", "workbuddy_model"):
         if key in data and data[key] is not None:
             RUNTIME[key] = data[key]
     try:
@@ -88,6 +106,9 @@ def public_settings() -> dict:
         "timeout": s["timeout"],
         "no_free_llm": s["no_free_llm"],
         "free_llm_model": FREE_LLM_MODEL,
+        "use_workbuddy": bool(s["use_workbuddy"]),
+        "workbuddy_ready": bool(s["workbuddy_endpoint"] and s["workbuddy_key"]),
+        "workbuddy_model": s["workbuddy_model"],
         "auto_preview": RUNTIME.get("auto_preview", True),
         "theme": RUNTIME.get("theme", "light"),
         "kicad_path": RUNTIME.get("kicad_path", ""),
@@ -108,10 +129,15 @@ def llm_settings() -> dict:
         "no_free_llm": bool(RUNTIME.get("no_free_llm", not FREE_LLM_ENABLED)),
         "free_base_url": FREE_LLM_BASE_URL,
         "free_model": FREE_LLM_MODEL,
+        "use_workbuddy": bool(RUNTIME.get("use_workbuddy", False)),
+        "workbuddy_endpoint": RUNTIME.get("workbuddy_endpoint", ""),
+        "workbuddy_key": RUNTIME.get("workbuddy_key", ""),
+        "workbuddy_model": RUNTIME.get("workbuddy_model", "fast-model"),
     }
 
 
 _load_settings()
+_load_workbuddy()
 
 # ---------------------------------------------------------------------------
 # LLM 配置（OpenAI 兼容接口）

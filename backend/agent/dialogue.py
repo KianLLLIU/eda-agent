@@ -176,7 +176,14 @@ def wants_design(message: str, analysis: dict, profile: RequirementProfile,
     # 3. 明确闲聊且档案信号不够 → 不出图
     if any(w in text for w in _CHITCHAT_WORDS) and profile.signal_count() < _MIN_SIGNALS:
         return False, "闲聊"
-    # 4. 兜底的 generate 不算明确指令，继续按信号判断
+    # 4. 口语场景推断（v2.8）：用户用生活语言描述想要的东西，也算绘图意图
+    if analysis.get("colloquial"):
+        from . import colloquial
+        # 单个口语场景就带功能+多个器件信号，足以出图
+        if colloquial.wants_design(text) or len(analysis.get("keywords", [])) >= 2:
+            return True, "口语需求推断：" + analysis["colloquial"][:40]
+
+    # 5. 兜底的 generate 不算明确指令，继续按信号判断
     kws = analysis.get("keywords", []) or []
     new_signals = {k["term"] for k in kws if k.get("category") in ("功能", "元件", "接口")}
     if len(new_signals) >= _MIN_SIGNALS:

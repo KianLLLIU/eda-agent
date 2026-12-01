@@ -23,7 +23,7 @@ from .. import config
 from . import nlu
 from . import dialogue
 
-VERSION = "2.7.0"
+VERSION = "2.8.0"
 
 
 def _kb_count() -> int:
@@ -49,6 +49,7 @@ ASSISTANT_PROFILE = {
 
 CAPABILITIES = [
     {"icon": "brain", "title": "意图理解", "desc": "识别生成 / 修改 / 解释 / 导出 / 帮助等 10 类意图，中英文混输、口语化表达都能解析"},
+    {"icon": "spark", "title": "口语化需求推断", "desc": "v2.8 听懂生活语言：'晚上起夜怕黑'→感应夜灯，'花盆忘浇水'→湿度监测，无需专业术语也能出图"},
     {"icon": "tag", "title": "关键词与参数抽取", "desc": "内置 40+ 组电路术语同义词词典，识别元件、功能、接口、电压、阻值、容值、元件编号"},
     {"icon": "spark", "title": "自然语言生成电路", "desc": "一句话生成 BOM + 引脚级网表，支持入门 / 进阶 / 挑战三档复杂度"},
     {"icon": "edit", "title": "对话式改图", "desc": "「把 C1 换成 100nF」「增加一组去耦电容」实时更新设计与原理图，离线也能改"},
@@ -588,13 +589,16 @@ def build_reply(analysis: dict, ctx: dict) -> dict:
 
     elif intent == "generate":
         mode = status.get("llm_mode", "none")
-        mode_text = {"custom": "自定义 LLM", "free": "免费在线 LLM", "none": "离线模板（加权语义匹配）"}.get(mode, "离线模板")
+        mode_text = {"workbuddy": "WorkBuddy Hy4 flash（你的积分）", "custom": "自定义 LLM",
+                     "free": "免费在线 LLM", "none": "离线模板（加权语义匹配）"}.get(mode, "离线模板")
         lines = [
             "需求已解析，开始设计。",
             "",
             "**意图**：%s（置信度 %.0f%%）" % (analysis["intent"]["label"], analysis["confidence"] * 100),
             "**理解**：" + analysis["summary"],
         ]
+        if analysis.get("colloquial"):
+            lines += ["", "**我从你的话里推断**：" + analysis["colloquial"]]
         if kws:
             cats = {}
             for k in kws:

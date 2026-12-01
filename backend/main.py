@@ -177,7 +177,9 @@ def _status_dict():
     from .agent.llm import LLMClient
     client = LLMClient()
     s = config.llm_settings()
-    if client.api_key:
+    if client.workbuddy_ready:
+        model, base = client.wb_model, client.wb_endpoint
+    elif client.api_key:
         model, base = client.model, client.base_url
     elif client.free_enabled:
         model, base = s["free_model"], s["free_base_url"]
@@ -592,9 +594,13 @@ def chat(req: ChatRequest):
                               "confidence": 0.7, "matched": ["跨轮需求累积"], "inferred": True}
     analysis["requirement"] = dialogue.build_digest(conv.requirement, message)
 
-    # 明确要「换一个电路」时自动开新会话
-    if intent == "generate" and has_design and any(
-            k in message for k in ("新做", "另外做", "重新做", "换一个电路", "再做一个", "从头做")):
+    # 明确要「换一个电路」时自动开新会话；口语推断出全新功能场景时也开新会话
+    # （已有夜灯板，用户说"花盆忘浇水"→ 是新任务，不该在夜灯上改）
+    new_scene = bool(analysis.get("colloquial")) and (
+        analysis.get("intent", {}).get("label") == "口语化需求(推断)")
+    if intent == "generate" and has_design and (
+            new_scene or any(k in message for k in (
+                "新做", "另外做", "重新做", "换一个电路", "再做一个", "从头做"))):
         conv = STORE.create()
         has_design = False
         analysis = nlu.analyze(message, has_design=False)
@@ -637,7 +643,8 @@ def chat(req: ChatRequest):
         analysis = nlu.analyze(message, has_design=False)
         reply_pack = assistant.build_reply(analysis, {**ctx, "has_design": False})
         design, mode = generate_design_json(
-            message, use_llm=req.use_llm, difficulty=req.difficulty,
+            analysis.get("colloquial_expanded") or message,
+            use_llm=req.use_llm, difficulty=req.difficulty,
             analysis=analysis, context=conv.context_summary())
         result = assemble_result(design, message, mode, req.difficulty, req.style,
                                  project_name=req.project_name)
@@ -646,12 +653,16 @@ def chat(req: ChatRequest):
     else:  # generate / unknown
         if intent == "unknown" or (analysis["intent"].get("fallback") and not has_design):
             pass  # 仍然尝试生成，避免卡住用户
+        # v2.8：口语化需求用扩写后的专业描述生成，保留用户原话作为报告里的需求原文
+        gen_requirement = analysis.get("colloquial_expanded") or message
         design, mode = generate_design_json(
-            message, use_llm=req.use_llm, difficulty=req.difficulty,
+            gen_requirement, use_llm=req.use_llm, difficulty=req.difficulty,
             analysis=analysis, context=conv.context_summary())
         result = assemble_result(design, message, mode, req.difficulty, req.style,
                                  project_name=req.project_name)
         result["keywords"] = nlu.keyword_terms(analysis)
+        if analysis.get("colloquial"):
+            result["colloquial_inference"] = analysis["colloquial"]
 
     # 3. 生成后的总结性回复（附加在意图回复之后）
     if result is not None:
