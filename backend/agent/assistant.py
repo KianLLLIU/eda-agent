@@ -23,7 +23,7 @@ from .. import config
 from . import nlu
 from . import dialogue
 
-VERSION = "2.6.0"
+VERSION = "2.7.0"
 
 
 def _kb_count() -> int:
@@ -55,6 +55,7 @@ CAPABILITIES = [
     {"icon": "layers", "title": "板子库", "desc": "23 块现成板子（电源 / 灯光 / 传感器 / 驱动 / 接口），加权语义匹配，无网络也能跑通"},
     {"icon": "chip", "title": "KiCad 工程导出", "desc": "生成 .kicad_sch / .kicad_pcb / .kicad_pro + 库表 + BOM + NETLIST，可一键唤起本机 KiCad"},
     {"icon": "doc", "title": "自动报告", "desc": "同步产出工作汇报、操作指南、硬件需求三份 Markdown 文档"},
+    {"icon": "book", "title": "原理讲解与画图思路", "desc": "v2.7 画完板子自动出一份可提交的学习文档：模块分工、器件选型依据、信号流向、六步画图法、通电验证复盘"},
     {"icon": "eye", "title": "实时构图与解释", "desc": "元件逐个摆放、连线逐条绘制的动画；可切换三种板色，能解释电路工作原理"},
     {"icon": "book", "title": "电子技术知识库", "desc": "v2.6 蒸馏 32 条电子技术知识（器件/电源/接口/设计常识），问原理、区别、选型都能专业作答，断网也能用"},
 ]

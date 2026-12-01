@@ -50,7 +50,7 @@ from .agent import (
 from .agent.validator import DesignError, validate_design
 from .kicad_gen.render_svg import build_svg
 from .kicad_gen.bom import bom_markdown, netlist_markdown
-from .reports import work_report, operation_guide, hardware_requirements
+from .reports import work_report, operation_guide, hardware_requirements, explain_design
 
 app = FastAPI(
     title="EDA Agent",
@@ -142,7 +142,7 @@ class RenderRequest(BaseModel):
 
 class ExportRequest(BaseModel):
     design: dict
-    kind: str = Field("design", description="bom/netlist/report/guide/hardware/design/all")
+    kind: str = Field("design", description="bom/netlist/report/guide/hardware/explain/design/all")
     requirement: str = Field("", description="原始需求，用于报告标题")
     mode: str = Field("template")
 
@@ -324,8 +324,11 @@ def assemble_result(design: dict, requirement: str, mode: str,
     report_md = work_report(design, requirement, mode)
     guide_md = operation_guide(design, project_name)
     hw_md = hardware_requirements(design)
+    # v2.7：原理讲解 + 画图思路（含自检复盘），供学习/提交
+    explain_md = explain_design(design, requirement=requirement, mode=mode,
+                                selfcheck=selfcheck, project_name=project_name)
     for fname, content in (("工作汇报.md", report_md), ("操作指南.md", guide_md),
-                           ("硬件需求.md", hw_md)):
+                           ("硬件需求.md", hw_md), ("原理讲解与画图思路.md", explain_md)):
         with open(os.path.join(out_dir, fname), "w", encoding="utf-8") as f:
             f.write(content)
 
@@ -348,6 +351,7 @@ def assemble_result(design: dict, requirement: str, mode: str,
         "report_md": report_md,
         "guide_md": guide_md,
         "hardware_md": hw_md,
+        "explain_md": explain_md,
         "download_zip": zip_path,
         "files": {k: os.path.basename(v) for k, v in files.items()},
         "output_dir": out_dir,
@@ -418,6 +422,7 @@ def build(req: BuildRequest):
         "report_md": result["report_md"],
         "guide_md": result["guide_md"],
         "hardware_md": result["hardware_md"],
+        "explain_md": result["explain_md"],
     }
 
 
@@ -1012,6 +1017,8 @@ def export(req: ExportRequest):
         "report": ("工作汇报.md", work_report(design, req.requirement, req.mode)),
         "guide": ("操作指南.md", operation_guide(design, _slugify(design.get("title", "circuit")))),
         "hardware": ("硬件需求.md", hardware_requirements(design)),
+        "explain": ("原理讲解与画图思路.md", explain_design(
+            design, requirement=req.requirement, mode=req.mode)),
         "design": ("design.json", __import__("json").dumps(design, ensure_ascii=False, indent=2)),
     }
     if req.kind == "all":

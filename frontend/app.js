@@ -340,7 +340,7 @@
       }
     }
 
-    ['bom', 'netlist', 'report', 'guide', 'hardware', 'selfcheck'].forEach(function (k) {
+    ['bom', 'netlist', 'report', 'guide', 'hardware', 'explain', 'selfcheck'].forEach(function (k) {
       var el = $('#panel-' + k);
       if (el) el.innerHTML = '<div class="md">' + renderMd(data[k + '_md']) + '</div>';
     });
@@ -1199,6 +1199,12 @@
   /* ------------------------------------------------------------- 结果工具 */
   async function exportKind(kind) {
     if (!state.design) { toast('请先生成电路', true); return; }
+    // 讲解文档优先用结果里已生成的版本（含自检复盘），避免重复生成且信息更全
+    if (kind === 'explain' && state.result && state.result.explain_md) {
+      downloadBlob(state.result.explain_md, '原理讲解与画图思路.md', 'text/markdown');
+      toast('已导出 原理讲解与画图思路.md');
+      return;
+    }
     try {
       var d = await api('/api/export', {
         method: 'POST',

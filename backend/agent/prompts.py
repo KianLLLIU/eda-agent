@@ -89,6 +89,10 @@ def build_user_prompt(requirement: str, difficulty: str = "intermediate",
 - components：每个元件含 ref（唯一编号）、lib（符号库）、symbol（符号名）、
   value（参数值）、footprint（封装，格式"库:封装名"）；
 - nets：网络列表，每个网络 name 唯一，connections 为该网络连接的所有引脚。
+- 【引脚硬性约束】引脚号一律使用上面符号表中的数字编号（1、2、3…）。严禁使用字母别名
+  （如 A/K 表示 LED 阳阴极、B/C/E 表示三极管），严禁编造符号表中不存在的引脚号。
+  每个引脚只能出现在【一个】网络的 connections 里，禁止跨网复用（会造成短路）。
+  违反以上任一条，设计都会被校验器拒绝。
 
 复杂度要求：
 {difficulty_hint}

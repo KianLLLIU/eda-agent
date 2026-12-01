@@ -56,6 +56,35 @@ class LLMClient:
             return self._chat_free(messages, temperature, json_mode, retries)
         raise LLMError("未配置 LLM（可在「设置」中填入 API Key，或开启免费在线 LLM）")
 
+    def chat_json(self, messages, temperature=0.1, retries=2, json_mode=True):
+        """调用 LLM 并要求返回 JSON 文本。
+
+        推理模型（gpt-oss 等）常把思维链写进 content，导致 extract_json 失败。
+        两层保障：
+          1. 响应解析时从 content / reasoning_content 中挑出真正可解析的 JSON（见 _message_text）；
+          2. 仍失败时用「只输出 JSON」的强约束再重试一次，避免复杂需求白白降级到模板。
+        """
+        text = self.chat(messages, temperature=temperature, json_mode=True, retries=retries)
+        try:
+            extract_json(text)
+            return text
+        except LLMError:
+            pass
+        retry_messages = list(messages) + [{
+            "role": "user",
+            "content": (
+                "STOP. Ignore your previous output. Reply with ONE raw JSON object only. "
+                "No reasoning, no thinking, no markdown, no explanation. "
+                "Your entire response must start with '{' and end with '}'."
+            ),
+        }]
+        text2 = self.chat(retry_messages, temperature=0.0, json_mode=True, retries=0)
+        try:
+            extract_json(text2)
+            return text2
+        except LLMError:
+            return text  # 交回上层 extract_json 抛原始错误并降级
+
     def _chat_custom(self, messages, temperature, json_mode):
         payload = {
             "model": self.model,
@@ -84,7 +113,7 @@ class LLMClient:
             raise LLMError(f"LLM 网络错误: {e}") from e
 
         try:
-            return data["choices"][0]["message"]["content"]
+            return _message_text(data["choices"][0]["message"], json_mode)
         except (KeyError, IndexError) as e:
             raise LLMError(f"LLM 响应格式异常: {data}") from e
 
@@ -108,7 +137,7 @@ class LLMClient:
                     resp = client.post(url, json=payload, headers=headers)
                     resp.raise_for_status()
                     data = resp.json()
-                return data["choices"][0]["message"]["content"]
+                return _message_text(data["choices"][0]["message"], json_mode)
             except (httpx.HTTPError, KeyError, IndexError, ValueError) as e:
                 # 免费模型冷启动 / 容量饱和 / 网络抖动，重试一次
                 last_err = e
@@ -131,3 +160,27 @@ def extract_json(text: str):
         return json.loads(text[start:end + 1])
     except json.JSONDecodeError as e:
         raise LLMError(f"JSON 解析失败: {e}") from e
+
+
+def _message_text(message: dict, prefer_json: bool) -> str:
+    """从 chat.completions 的 message 中取文本。
+
+    推理模型（如 gpt-oss）响应同时含 content（最终答案）与
+    reasoning_content（思维链）。json_mode 下优先取真正能解析成 JSON 的字段，
+    避免把整段英文思考当成设计 JSON 交给上游；非 json_mode（知识问答）
+    保持原行为，只取 content。
+    """
+    content = message.get("content") or ""
+    if not prefer_json:
+        return content
+    for key in ("content", "reasoning_content", "reasoning"):
+        text = message.get(key)
+        if not text or not isinstance(text, str):
+            continue
+        try:
+            extract_json(text)
+            return text
+        except LLMError:
+            continue
+    # 都不行时退回 content，让上层 extract_json 给出明确错误并降级
+    return content or message.get("reasoning_content") or ""

@@ -221,19 +221,40 @@ def generate_design_json(requirement: str, use_llm: bool = None,
     understanding = nlu.to_prompt_hint(analysis)
 
     if use_llm:
+        messages = [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": build_user_prompt(
+                requirement, difficulty, understanding=understanding, context=context)},
+        ]
+        content = ""
         try:
-            content = client.chat(
-                [
-                    {"role": "system", "content": SYSTEM_PROMPT},
-                    {"role": "user", "content": build_user_prompt(
-                        requirement, difficulty, understanding=understanding, context=context)},
-                ],
-                temperature=0.1,
-                json_mode=True,
-            )
+            content = client.chat_json(messages, temperature=0.1, json_mode=True)
             design = extract_json(content)
             return validate_design(design), f"llm:{client.mode}"
         except (LLMError, DesignError) as e:
+            # 校验失败（典型：模型按通用知识编造了字母引脚名如 LED2.K）时，
+            # 把具体错误反馈给模型自纠一次，避免整块复杂需求白白降级到模板。
+            if isinstance(e, DesignError) and content:
+                cur, last_err = content, e
+                for fix_i in range(2):
+                    try:
+                        fix_messages = messages + [
+                            {"role": "assistant", "content": cur},
+                            {"role": "user", "content": (
+                                "你上一步输出的设计未通过校验，错误：%s\n"
+                                "请输出修正后的完整 JSON。特别注意：引脚号必须使用符号表中的"
+                                "数字编号（1、2、3…），禁止字母别名（A/K/B/C/E）或编造引脚；"
+                                "每个引脚只能出现在一个网络里，禁止跨网复用（会造成短路）。"
+                                "元件编号与网络结构保持不变。只输出 JSON。" % last_err)},
+                        ]
+                        cur = client.chat_json(fix_messages, temperature=0.0,
+                                               json_mode=True, retries=1)
+                        design2 = extract_json(cur)
+                        return validate_design(design2), f"llm:{client.mode}(自纠{fix_i+1})"
+                    except DesignError as e2:
+                        last_err = e2
+                    except LLMError:
+                        break
             # LLM 失败时降级到模板模式，保证可用性
             tpl = _match_template(requirement, analysis)
             return _load_template(tpl), f"template(降级: {e})"
@@ -407,7 +428,7 @@ def apply_revision(design: dict, instruction: str, analysis: dict = None, contex
         try:
             current = json.dumps(design, ensure_ascii=False, indent=2)
             hint = nlu.to_prompt_hint(analysis)
-            content = client.chat(
+            content = client.chat_json(
                 [
                     {"role": "system", "content": SYSTEM_PROMPT},
                     {"role": "user", "content": (
