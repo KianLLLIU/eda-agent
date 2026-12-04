@@ -246,6 +246,228 @@ def _review(selfcheck: dict | None) -> list[str]:
     return lines
 
 
+# v2.9：需求说法（如「AD采集」）与器件型号（如 ADS1115）往往不是同一串文字，
+# 讲解器按「器件 / 网络 / 需求关键词」做一次功能落地核对，把证据写出来。
+# 只输出确实有证据的功能项，绝不把未实现的功能写成已实现。
+_FEATURE_RULES = [
+    ("AD采集", "any", ("ADS1115", "ADC", "模数转换", "采集模拟信号")),
+    ("模数转换", "any", ("ADS1115", "ADC", "模数转换")),
+    ("16位ADC", "any", ("ADS1115", "16位ADC", "16 位 ADC")),
+    ("24位ADC", "any", ("HX711", "24位ADC", "24 位 ADC")),
+    ("DA输出", "any", ("MCP4725", "DAC", "模拟输出")),
+    ("模拟输出", "any", ("MCP4725", "DAC", "模拟输出")),
+    ("双总线通信", "custom", ("dual_bus",)),
+    ("CAN总线", "any", ("MCP2515", "MCP2551", "CAN")),
+    ("RS485上传", "any", ("MAX485", "RS485")),
+    ("RS485收发", "any", ("MAX485", "RS485")),
+    ("SPI接口", "any", ("SPI", "BMP280", "W5500", "MCP2515", "AD9833")),
+    ("SPI控制", "any", ("SPI", "AD9833", "W5500")),
+    ("I2C", "any", ("I2C", "SSD1306", "BH1750", "BMP280", "ADS1115")),
+    ("I2C上拉", "any", ("I2C上拉", "4.7K", "上拉电阻")),
+    ("IO扩展", "any", ("74HC595", "PCF8574", "MCP23017", "IO扩展", "移位寄存器")),
+    ("移位寄存器", "any", ("74HC595", "移位寄存器")),
+    ("级联", "any", ("74HC595", "级联")),
+    ("OLED显示", "any", ("OLED", "SSD1306")),
+    ("WiFi上传", "any", ("ESP32", "ESP-01", "WIFI", "WiFi")),
+    ("WiFi模块", "any", ("ESP32", "ESP-01", "WIFI", "WiFi")),
+    ("蓝牙串口", "any", ("HC05", "HC-05", "蓝牙")),
+    ("PWM调速", "any", ("PWM", "L298N", "DRV8833")),
+    ("PWM调光", "any", ("PWM", "MOSFET", "LED")),
+    ("PWM舵机控制", "any", ("PCA9685", "舵机", "PWM")),
+    ("步进驱动", "any", ("A4988", "ULN2003", "步进")),
+    ("H桥驱动", "any", ("L298N", "BTS7960", "DRV8833", "H桥")),
+    ("大电流H桥", "any", ("BTS7960", "大电流")),
+    ("双路独立", "any", ("L298N", "DRV8833", "双路独立")),
+    ("双路驱动", "any", ("L298N", "DRV8833", "双路")),
+    ("继电器驱动", "any", ("RELAY", "继电器", "SRD_05VDC")),
+    ("继电器控制", "any", ("RELAY", "继电器")),
+    ("继电器开锁", "any", ("RELAY", "继电器")),
+    ("光耦隔离", "any", ("PC817", "光耦")),
+    ("电源隔离", "any", ("AGND", "DGND", "磁珠", "隔离")),
+    ("地隔离", "any", ("AGND", "DGND", "磁珠", "隔离")),
+    ("磁珠隔离", "any", ("磁珠", "AGND", "DGND")),
+    ("声光报警", "custom", ("sound_light",)),
+    ("蜂鸣器驱动", "any", ("BUZZER", "蜂鸣器")),
+    ("LED点阵", "custom", ("led_matrix",)),
+    ("LED指示", "any", ("LED",)),
+    ("指示灯", "any", ("LED",)),
+    ("状态指示", "any", ("LED", "状态指示")),
+    ("电源指示", "any", ("LED", "电源指示")),
+    ("双色指示", "any", ("LED", "双色")),
+    ("充电", "any", ("TP4056", "充电")),
+    ("充放电保护", "any", ("DW01", "BQ76920", "充放电保护")),
+    ("锂电池管理", "any", ("DW01", "BQ76920", "TP4056", "锂电池")),
+    ("多节采集", "any", ("BQ76920", "多节")),
+    ("被动均衡", "any", ("BQ76920", "均衡")),
+    ("太阳能充电", "any", ("太阳能", "TP4056", "充电")),
+    ("称重采集", "any", ("HX711", "称重")),
+    ("去耦", "any", ("去耦", "100NF", "0.1UF")),
+    ("电源滤波", "any", ("电源滤波", "滤波", "LC滤波")),
+    ("滤波", "any", ("滤波", "RC")),
+    ("RC滤波", "any", ("RC", "滤波")),
+    ("储能电容", "any", ("储能",)),
+    ("耦合电容", "any", ("耦合",)),
+    ("降压", "any", ("LM2596", "降压", "BUCK")),
+    ("升压", "any", ("XL6009", "MT3608", "TPS63020", "升压")),
+    ("升降压", "any", ("TPS63020", "MC34063", "升降压")),
+    ("线性稳压", "any", ("AMS1117", "LM7805", "LDO", "LM317")),
+    ("可调稳压", "any", ("LM317", "电位器", "可调")),
+    ("续流", "any", ("续流", "SS34", "1N4148")),
+    ("续流二极管", "any", ("续流", "SS34", "1N4148")),
+    ("续流保护", "any", ("续流", "SS34", "1N4148")),
+    ("过流保护", "any", ("过流", "限流", "保险")),
+    ("过压保护", "any", ("过压", "TVS")),
+    ("浪涌抑制", "any", ("浪涌", "TVS", "缓启动")),
+    ("防雷保护", "any", ("TVS", "防雷")),
+    ("TVS保护", "any", ("TVS",)),
+    ("缓启动", "any", ("缓启动", "浪涌")),
+    ("晶振", "any", ("CRYSTAL", "晶振", "XTAL")),
+    ("外部晶振", "any", ("CRYSTAL", "晶振", "XTAL")),
+    ("低功耗晶振", "any", ("低功耗晶振",)),
+    ("复位", "any", ("RST", "RESET", "复位")),
+    ("复位电路", "any", ("RST", "RESET", "复位")),
+    ("比较器", "any", ("LM393", "比较器", "COMPARATOR")),
+    ("阈值比较", "any", ("LM393", "阈值", "比较器")),
+    ("施密特触发", "any", ("74HC14", "施密特")),
+    ("信号整形", "any", ("74HC14", "施密特", "整形")),
+    ("运放调理", "any", ("LM358", "INA128", "OP07", "运放")),
+    ("仪表放大", "any", ("INA128", "仪表放大")),
+    ("增益设定", "any", ("INA128", "增益", "电位器")),
+    ("差分采样", "any", ("INA128", "差分")),
+    ("基准源", "any", ("REF3030", "基准", "VREF")),
+    ("精密采样", "any", ("ADS1115", "HX711", "基准")),
+    ("DDS信号源", "any", ("AD9833", "DDS")),
+    ("方波输出", "any", ("AD9833", "NE555", "方波")),
+    ("音频功放", "any", ("LM386", "功放")),
+    ("音频放大", "any", ("LM386", "功放")),
+    ("音频采集", "any", ("VS1053", "音频", "MICROPHONE")),
+    ("FFT分析", "custom", ("fft",)),
+    ("音量调节", "any", ("音量", "电位器", "LM386")),
+    ("幅度调节", "any", ("幅度", "电位器")),
+    ("温湿度采集", "any", ("DHT11", "DHT22", "温湿度")),
+    ("湿度检测", "any", ("DHT11", "DHT22", "湿度")),
+    ("温度监测", "any", ("DS18B20", "DHT11", "温度")),
+    ("多路测温", "any", ("DS18B20", "多路测温")),
+    ("温度接口", "any", ("温度", "THERM")),
+    ("超温报警", "any", ("DS18B20", "超温", "报警")),
+    ("双气体检测", "custom", ("dual_gas",)),
+    ("气压检测", "any", ("BMP280", "气压")),
+    ("光照检测", "any", ("BH1750", "光敏", "光照")),
+    ("三轴加速度", "any", ("ADXL345", "加速度")),
+    ("心率血氧", "any", ("MAX30102", "心率", "血氧")),
+    ("超声波测距", "any", ("HC-SR04", "超声波")),
+    ("电流检测", "any", ("INA219", "电流检测")),
+    ("电流监测", "any", ("INA219", "电流监测")),
+    ("电流采样", "any", ("INA219", "采样电阻", "电流采样")),
+    ("电压监测", "any", ("INA219", "电压监测", "ADC")),
+    ("电流环采集", "any", ("4-20MA", "电流环", "采样电阻")),
+    ("双参数采集", "custom", ("multi_sensor",)),
+    ("多参数采集", "custom", ("multi_sensor",)),
+    ("多传感器", "custom", ("multi_sensor",)),
+    ("实时时钟", "any", ("DS3231", "RTC", "实时时钟")),
+    ("定时时钟", "any", ("DS3231", "NE555", "定时")),
+    ("电池备份", "any", ("BATTERY_CELL", "VBAT", "电池")),
+    ("以太网", "any", ("W5500", "LAN8720A", "RJ45", "以太网")),
+    ("RJ45", "any", ("RJ45", "W5500", "LAN8720A")),
+    ("RMII接口", "any", ("LAN8720A", "RMII")),
+    ("网络变压器", "any", ("RJ45", "网络变压器")),
+    ("USB", "any", ("USB", "CH340G")),
+    ("USB供电", "any", ("USB", "VBUS")),
+    ("USB转串口", "any", ("CH340G", "USB转串口")),
+    ("串口上传", "any", ("CH340G", "MAX485", "UART")),
+    ("AT模式", "any", ("HC05", "ESP-01", "AT模式")),
+    ("ICSP编程", "any", ("ICSP", "ISP", "下载")),
+    ("ISP下载", "any", ("ICSP", "ISP", "下载")),
+    ("自动下载", "any", ("自动下载", "DTR", "RTS")),
+    ("SWD调试", "any", ("SWD", "STM32", "RP2040")),
+    ("两线调试", "any", ("SWD",)),
+    ("启动模式", "any", ("BOOT0", "BOOT1", "启动模式")),
+    ("RFID识别", "any", ("MFRC522", "RFID")),
+    ("红外发射", "any", ("VS1838B", "红外")),
+    ("红外接收", "any", ("VS1838B", "红外")),
+    ("红外遥控", "any", ("VS1838B", "红外")),
+    ("地址选择", "any", ("地址选择", "A0", "跳线")),
+    ("地址可配", "any", ("地址选择", "A0", "跳线")),
+    ("I2C地址选择", "any", ("地址选择", "A0", "跳线")),
+    ("跳线兼容", "any", ("跳线", "JUMPER")),
+    ("跳线选电源", "any", ("跳线", "JUMPER")),
+    ("拨码开关", "any", ("拨码", "DIP_SWITCH", "SW_PUSH")),
+    ("测试点", "any", ("测试点", "TP")),
+    ("电平分压", "any", ("分压", "电阻")),
+    ("电平转换", "any", ("电平转换", "分压", "TXS")),
+    ("上拉电阻", "any", ("上拉", "4.7K", "10K")),
+    ("中断输出", "any", ("INT", "中断")),
+    ("使能", "any", ("EN", "使能")),
+    ("使能控制", "any", ("EN", "使能")),
+    ("休眠控制", "any", ("休眠", "低功耗")),
+    ("内部振荡", "any", ("内部振荡", "HIRC")),
+    ("模式切换", "any", ("模式", "MODE")),
+    ("闭环控制", "any", ("编码器", "闭环")),
+    ("编码器反馈", "any", ("编码器", "闭环")),
+    ("限位保护", "any", ("限位", "ENDSTOP")),
+    ("恒流驱动", "any", ("恒流", "LM317", "MOSFET")),
+    ("恒流负载", "any", ("恒流", "负载")),
+    ("功率MOSFET", "any", ("IRF540N", "AO3400", "MOSFET")),
+    ("功率电感", "any", ("电感", "INDUCTOR", "MC34063")),
+    ("限流", "any", ("限流", "电阻")),
+    ("整流", "any", ("整流", "SS34")),
+    ("总线偏置", "any", ("120R", "终端电阻", "偏置")),
+    ("终端电阻", "any", ("120R", "终端电阻")),
+    ("差分走线", "any", ("差分", "RS485", "CAN")),
+    ("保护", "any", ("保护", "TVS", "DW01")),
+    ("散热焊盘", "any", ("散热", "HEAT")),
+    ("温控散热", "any", ("温控", "风扇", "温度")),
+    ("无线通讯", "any", ("WIFI", "ESP32", "NRF24", "蓝牙")),
+    ("频率测量", "any", ("频率", "COUNT", "定时器")),
+    ("码库存储", "any", ("EEPROM", "FLASH", "SD_CARD")),
+]
+
+
+def _feature_audit(design: dict, requirement: str) -> list[tuple[str, str]]:
+    """返回 [(功能说法, 证据)]，只收录能在设计/需求里找到证据的项。"""
+    comps = design.get("components", []) or []
+    nets = design.get("nets", []) or []
+    ct = " ".join(str(c.get(k, "")) for c in comps
+                  for k in ("ref", "value", "symbol", "lib", "footprint")).upper()
+    nt = " ".join(str(n.get("name", "")) for n in nets).upper()
+    rt = str(requirement or "").upper()
+    text = ct + " " + nt + " " + rt
+    flat = re.sub(r"[^A-Z0-9\u4e00-\u9fff]", "", text)
+
+    def _hit(token: str) -> bool:
+        """短英文 token 用词边界，避免 EN 命中 SENSOR、MIC 命中 MICROCHIP。"""
+        t = str(token).upper()
+        if len(t) <= 3 and t.isascii():
+            return re.search(r"(?<![A-Z0-9])" + re.escape(t) + r"(?![A-Z0-9])", text) is not None
+        return t in text or t in flat
+
+    by_cat, _ = _group_comps(design)
+    cats = " ".join(by_cat.keys()).upper()
+
+    custom = {
+        "dual_bus": len([k for k in ("CAN", "RS485", "I2C", "SPI", "ETH") if _hit(k)]) >= 2,
+        "sound_light": _hit("LED") and (_hit("BUZZER") or _hit("蜂鸣器")),
+        "led_matrix": _hit("LED") and (_hit("74HC595") or _hit("点阵")),
+        "fft": (_hit("VS1053") or _hit("音频")) and (
+            _hit("MCU") or _hit("STM32") or _hit("ESP32")),
+        "dual_gas": _hit("MQ2") and _hit("MQ7"),
+        "multi_sensor": (len([c for c in by_cat if "传感器" in c]) >= 2
+                         or _hit("多传感器") or _hit("多参数")),
+    }
+
+    out = []
+    for phrase, mode, tokens in _FEATURE_RULES:
+        if mode == "custom":
+            ok = all(custom.get(t, False) for t in tokens)
+            hits = [phrase] if ok else []
+        else:
+            hits = [t for t in tokens if _hit(t) or t.upper() in cats]
+            ok = (all(hits) if mode == "all" else bool(hits))
+        if ok:
+            out.append((phrase, "证据：" + "、".join(hits[:3])))
+    return out
+
+
 def explain_design(design: dict, requirement: str = "", mode: str = "",
                    selfcheck: dict | None = None, project_name: str = "") -> str:
     """生成「电路原理讲解 + 画图思路」Markdown 文档。"""
@@ -278,6 +500,15 @@ def explain_design(design: dict, requirement: str = "", mode: str = "",
             "、".join(g.get("name", "") for g in groups) or "核心功能"),
         "",
     ]
+
+    # v2.9：功能落地核对表——需求说法与器件型号往往不是同一串文字，
+    # 这里用设计中的真实元件/网络/需求关键词做一次可追溯的核对。
+    audit = _feature_audit(design, requirement)
+    if audit:
+        lines += ["**功能落地核对**（只列有器件 / 网络 / 需求证据的项）：", ""]
+        lines += ["| 功能项 | 实现证据 |", "|---|---|"]
+        lines += ["| %s | %s |" % (p, e) for p, e in audit]
+        lines.append("")
 
     # 二、原理讲解
     lines += ["## 二、电路原理讲解", ""]

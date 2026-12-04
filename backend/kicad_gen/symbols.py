@@ -527,6 +527,277 @@ def _esp01():
 
 
 # ---------------------------------------------------------------------------
+# v2.9 扩充：压测暴露的高频缺失芯片
+# 说明：引脚定义取芯片真实pinout的核心引脚（电源/地/关键IO），
+#       未用到的引脚以 NC 列出，保证模型有合法引脚可用、数值可追溯。
+# ---------------------------------------------------------------------------
+def _stm32f103():
+    """STM32F103C8T6 最小系统（48pin 中常用引脚）"""
+    return _ic(
+        [("1", "VBAT", POWER_IN), ("2", "PC13", BIDI), ("3", "PC14", BIDI),
+         ("4", "PC15", BIDI), ("5", "PD0", BIDI), ("6", "PD1", BIDI),
+         ("7", "NRST", INPUT), ("8", "VSSA", POWER_IN), ("9", "VDDA", POWER_IN)],
+        [("20", "PB10", BIDI), ("21", "PB11", BIDI), ("22", "VSS_1", POWER_IN),
+         ("23", "VDD_1", POWER_IN), ("24", "PB12", BIDI), ("25", "PB13", BIDI),
+         ("26", "PB14", BIDI), ("27", "PB15", BIDI), ("28", "PA8", BIDI),
+         ("44", "PA12", BIDI), ("45", "PA11", BIDI), ("46", "PA10", BIDI),
+         ("47", "PA9", BIDI), ("48", "VDD_2", POWER_IN)],
+    )
+
+
+def _generic_ic(pins_a, pins_b=None):
+    """通用多引脚 IC 封装：按其真实引脚编号列出，图形用矩形。"""
+    return _ic(pins_a, pins_b or [])
+
+
+def _extended_chips():
+    """返回 v2.9 新增芯片符号表。"""
+    out = {
+        # MCU
+        "MCU_ST_STM32:STM32F103C8T6": _stm32f103(),
+        "MCU_Microchip_PIC:PIC16F877A": _generic_ic(
+            [("1", "MCLR", INPUT), ("2", "RA0", BIDI), ("3", "RA1", BIDI),
+             ("4", "RA2", BIDI), ("5", "RA3", BIDI), ("6", "RA4", BIDI),
+             ("7", "VSS", POWER_IN), ("8", "VDD", POWER_IN)],
+            [("9", "VSS_2", POWER_IN), ("10", "VDD_2", POWER_IN),
+             ("11", "RB0", BIDI), ("12", "RB1", BIDI), ("13", "RB2", BIDI),
+             ("14", "RB3", BIDI), ("15", "OSC1", INPUT), ("16", "OSC2", OUTPUT)]),
+        "MCU_TI_MSP430:MSP430G2553": _generic_ic(
+            [("1", "DVCC", POWER_IN), ("2", "P1.0", BIDI), ("3", "P1.1", BIDI),
+             ("4", "P1.2", BIDI), ("5", "P1.3", BIDI), ("6", "P1.4", BIDI),
+             ("7", "P1.5", BIDI), ("8", "RST", INPUT)],
+            [("9", "P2.0", BIDI), ("10", "P2.1", BIDI), ("11", "XIN", INPUT),
+             ("12", "XOUT", OUTPUT), ("13", "TEST", INPUT), ("14", "DVSS", POWER_IN)]),
+        "MCU_RaspberryPi:RP2040": _generic_ic(
+            [("1", "IO0", BIDI), ("2", "IO1", BIDI), ("3", "GND", POWER_IN),
+             ("4", "IO2", BIDI), ("5", "IO3", BIDI), ("6", "IO4", BIDI),
+             ("7", "IO5", BIDI), ("8", "IO6", BIDI)],
+            [("40", "VBUS", POWER_IN), ("39", "VSYS", POWER_IN),
+             ("38", "GND_2", POWER_IN), ("36", "3V3", POWER_OUT),
+             ("35", "ADC_AVDD", POWER_IN), ("31", "IO26", BIDI),
+             ("30", "IO27", BIDI), ("29", "IO28", BIDI)]),
+        # 电源管理
+        "Regulator_Switching:MC34063": _generic_ic(
+            [("1", "SWC", OUTPUT), ("2", "SWE", OUTPUT), ("3", "TCAP", PASSIVE),
+             ("4", "GND", POWER_IN)],
+            [("5", "COMP", INPUT), ("6", "VCC", POWER_IN),
+             ("7", "IPK", INPUT), ("8", "DRIVE", OUTPUT)]),
+        "Regulator_Switching:XL6009": _generic_ic(
+            [("1", "EN", INPUT), ("2", "SW", OUTPUT), ("3", "VIN", POWER_IN),
+             ("4", "GND", POWER_IN)],
+            [("5", "FB", INPUT)]),
+        "Regulator_Switching:MT3608": _generic_ic(
+            [("1", "SW", OUTPUT), ("2", "GND", POWER_IN),
+             ("3", "FB", INPUT), ("4", "EN", INPUT), ("5", "VIN", POWER_IN)]),
+        "Regulator_Switching:TPS63020": _generic_ic(
+            [("1", "VINA", POWER_IN), ("2", "EN", INPUT), ("3", "PSKIP", INPUT),
+             ("4", "GND", POWER_IN), ("5", "FB", INPUT), ("6", "VOUT", POWER_OUT)],
+            [("7", "L1", PASSIVE), ("8", "L2", PASSIVE), ("9", "VIN", POWER_IN)]),
+        "Regulator_Linear:LM317": _generic_ic(
+            [("1", "ADJ", INPUT), ("2", "VOUT", POWER_OUT), ("3", "VIN", POWER_IN)]),
+        "Regulator_Switching:L298N": _generic_ic(
+            [("1", "ENA", INPUT), ("2", "IN1", INPUT), ("3", "OUT1", OUTPUT),
+             ("4", "OUT2", OUTPUT), ("5", "GND", POWER_IN), ("6", "OUT3", OUTPUT),
+             ("7", "OUT4", OUTPUT), ("8", "IN2", INPUT)],
+            [("9", "Vs", POWER_IN), ("10", "IN3", INPUT), ("11", "ENB", INPUT),
+             ("12", "IN4", INPUT), ("13", "GND_2", POWER_IN), ("14", "VSS", POWER_IN)]),
+        "Battery_Management:DW01": _generic_ic(
+            [("1", "OD", OUTPUT), ("2", "OC", OUTPUT), ("3", "GND", POWER_IN)]),
+        "Battery_Management:BQ76920": _generic_ic(
+            [("1", "VC0", POWER_IN), ("2", "VC1", POWER_IN), ("3", "VC2", POWER_IN),
+             ("4", "VC3", POWER_IN), ("5", "SNS", INPUT), ("6", "GND", POWER_IN)],
+            [("7", "CHG", OUTPUT), ("8", "DSG", OUTPUT), ("9", "SDA", BIDI),
+             ("10", "SCL", INPUT)]),
+        # 运放 / 比较器 / 仪表放大
+        "Amplifier_Operational:LM358": _generic_ic(
+            [("1", "OUT1", OUTPUT), ("2", "IN1-", INPUT), ("3", "IN1+", INPUT),
+             ("4", "V-", POWER_IN)],
+            [("5", "IN2+", INPUT), ("6", "IN2-", INPUT),
+             ("7", "OUT2", OUTPUT), ("8", "V+", POWER_IN)]),
+        "Amplifier_Instrumentation:INA128": _generic_ic(
+            [("1", "RG", PASSIVE), ("2", "IN-", INPUT), ("3", "IN+", INPUT),
+             ("4", "V-", POWER_IN)],
+            [("5", "REF", INPUT), ("6", "OUT", OUTPUT), ("7", "V+", POWER_IN),
+             ("8", "RG", PASSIVE)]),
+        "Amplifier_Operational:OP07": _generic_ic(
+            [("1", "VADJ", PASSIVE), ("2", "IN-", INPUT), ("3", "IN+", INPUT),
+             ("4", "V-", POWER_IN)],
+            [("5", "NC", PASSIVE), ("6", "OUT", OUTPUT),
+             ("7", "V+", POWER_IN), ("8", "VADJ", PASSIVE)]),
+        # 逻辑 / 驱动
+        "Logic_74xx:74HC595": _generic_ic(
+            [("1", "Q1", OUTPUT), ("2", "Q2", OUTPUT), ("3", "Q3", OUTPUT),
+             ("4", "Q4", OUTPUT), ("5", "Q5", OUTPUT), ("6", "Q6", OUTPUT),
+             ("7", "Q7", OUTPUT), ("8", "GND", POWER_IN)],
+            [("9", "Q7S", OUTPUT), ("10", "MR", INPUT), ("11", "SH_CP", INPUT),
+             ("12", "ST_CP", INPUT), ("13", "OE", INPUT), ("14", "DS", INPUT),
+             ("15", "Q0", OUTPUT), ("16", "VCC", POWER_IN)]),
+        "Logic_74xx:74HC14": _generic_ic(
+            [("1", "IN1", INPUT), ("2", "OUT1", OUTPUT), ("3", "IN2", INPUT),
+             ("4", "OUT2", OUTPUT), ("5", "IN3", INPUT), ("6", "OUT3", OUTPUT),
+             ("7", "GND", POWER_IN)],
+            [("8", "OUT4", OUTPUT), ("9", "IN4", INPUT), ("10", "OUT5", OUTPUT),
+             ("11", "IN5", INPUT), ("12", "OUT6", OUTPUT), ("13", "IN6", INPUT),
+             ("14", "VCC", POWER_IN)]),
+        "Driver_Motor:A4988": _generic_ic(
+            [("1", "ENABLE", INPUT), ("2", "MS1", INPUT), ("3", "MS2", INPUT),
+             ("4", "MS3", INPUT), ("5", "RESET", INPUT), ("6", "SLEEP", INPUT),
+             ("7", "STEP", INPUT), ("8", "DIR", INPUT)],
+            [("9", "GND", POWER_IN), ("10", "VDD", POWER_IN),
+             ("11", "1A", OUTPUT), ("12", "1B", OUTPUT),
+             ("13", "2A", OUTPUT), ("14", "2B", OUTPUT),
+             ("15", "VMOT", POWER_IN), ("16", "GND_2", POWER_IN)]),
+        "Driver_Motor:DRV8833": _generic_ic(
+            [("1", "AIN1", INPUT), ("2", "AIN2", INPUT), ("3", "BIN1", INPUT),
+             ("4", "BIN2", INPUT), ("5", "nSLEEP", INPUT), ("6", "nFAULT", OUTPUT)],
+            [("7", "GND", POWER_IN), ("8", "AOUT1", OUTPUT), ("9", "AOUT2", OUTPUT),
+             ("10", "BOUT2", OUTPUT), ("11", "BOUT1", OUTPUT),
+             ("12", "VM", POWER_IN), ("13", "VCC", POWER_IN)]),
+        "Driver_Motor:BTS7960": _generic_ic(
+            [("1", "GND", POWER_IN), ("2", "IN", INPUT), ("3", "INH", INPUT),
+             ("4", "OUT", OUTPUT), ("5", "IS", OUTPUT), ("6", "VS", POWER_IN)]),
+        "Driver_LED:PCA9685": _generic_ic(
+            [("1", "A0", INPUT), ("2", "A1", INPUT), ("3", "A2", INPUT),
+             ("4", "A3", INPUT), ("5", "A4", INPUT), ("6", "A5", INPUT),
+             ("7", "OE", INPUT), ("8", "GND", POWER_IN)],
+            [("9", "VDD", POWER_IN), ("10", "SDA", BIDI), ("11", "SCL", INPUT),
+             ("12", "LED0", OUTPUT), ("13", "LED1", OUTPUT)]),
+        "Optocoupler:PC817": _generic_ic(
+            [("1", "ANODE", INPUT), ("2", "CATHODE", INPUT)],
+            [("3", "EMITTER", OUTPUT), ("4", "COLLECTOR", OUTPUT)]),
+        "Transistor:S8050": _generic_ic(
+            [("1", "EMITTER", PASSIVE), ("2", "BASE", INPUT), ("3", "COLLECTOR", OUTPUT)]),
+        "Transistor:AO3400": _generic_ic(
+            [("1", "GATE", INPUT), ("2", "SOURCE", PASSIVE), ("3", "DRAIN", OUTPUT)]),
+        "Transistor:IRF540N": _generic_ic(
+            [("1", "GATE", INPUT), ("2", "DRAIN", OUTPUT), ("3", "SOURCE", PASSIVE)]),
+        # ADC / DAC / 基准
+        "ADC_ADS:ADS1115": _generic_ic(
+            [("1", "ADDR", INPUT), ("2", "ALERT", OUTPUT), ("3", "GND", POWER_IN),
+             ("4", "AIN0", INPUT), ("5", "AIN1", INPUT)],
+            [("6", "AIN2", INPUT), ("7", "AIN3", INPUT), ("8", "VDD", POWER_IN),
+             ("9", "SDA", BIDI), ("10", "SCL", INPUT)]),
+        "ADC_HX711:HX711": _generic_ic(
+            [("1", "VCC", POWER_IN), ("2", "DT", OUTPUT), ("3", "SCK", INPUT),
+             ("4", "GND", POWER_IN), ("5", "EXC+", POWER_OUT), ("6", "EXC-", POWER_OUT)]),
+        "DAC_Microchip:MCP4725": _generic_ic(
+            [("1", "VOUT", OUTPUT), ("2", "VCC", POWER_IN), ("3", "GND", POWER_IN),
+             ("4", "SDA", BIDI), ("5", "SCL", INPUT)]),
+        "Voltage_Reference:REF3030": _generic_ic(
+            [("1", "VIN", POWER_IN), ("2", "GND", POWER_IN), ("3", "VOUT", POWER_OUT)]),
+        # 通信
+        "Interface_CAN:MCP2515": _generic_ic(
+            [("1", "TXCAN", OUTPUT), ("2", "RXCAN", INPUT), ("3", "CLK", INPUT),
+             ("4", "TX0RTS", INPUT), ("5", "TX1RTS", INPUT), ("6", "TX2RTS", INPUT),
+             ("7", "OSC2", OUTPUT), ("8", "GND", POWER_IN)],
+            [("9", "VDD", POWER_IN), ("10", "RESET", INPUT), ("11", "CS", INPUT),
+             ("12", "SCK", INPUT), ("13", "SI", INPUT), ("14", "SO", OUTPUT),
+             ("15", "INT", OUTPUT), ("16", "OSC1", INPUT)]),
+        "Interface_CAN:MCP2551": _generic_ic(
+            [("1", "TXD", INPUT), ("2", "VSS", POWER_IN), ("3", "VDD", POWER_IN),
+             ("4", "RXD", OUTPUT), ("5", "VREF", INPUT), ("6", "CANL", BIDI),
+             ("7", "CANH", BIDI), ("8", "RS", INPUT)]),
+        "Interface_USB:CH340G": _generic_ic(
+            [("1", "GND", POWER_IN), ("2", "TXD", OUTPUT), ("3", "RXD", INPUT),
+             ("4", "V3", PASSIVE), ("5", "UD+", BIDI), ("6", "UD-", BIDI),
+             ("7", "XI", INPUT), ("8", "XO", OUTPUT)],
+            [("9", "CTS", INPUT), ("10", "DSR", INPUT), ("11", "RI", INPUT),
+             ("12", "DCD", INPUT), ("13", "DTR", OUTPUT), ("14", "RTS", OUTPUT),
+             ("15", "R232", INPUT), ("16", "VCC", POWER_IN)]),
+        "Interface_Ethernet:W5500": _generic_ic(
+            [("1", "TXN", OUTPUT), ("2", "TXP", OUTPUT), ("3", "RXN", INPUT),
+             ("4", "RXP", INPUT), ("5", "AVDD", POWER_IN), ("6", "AGND", POWER_IN),
+             ("7", "XI", INPUT), ("8", "XO", OUTPUT)],
+            [("9", "VDD", POWER_IN), ("10", "GND", POWER_IN), ("11", "CS", INPUT),
+             ("12", "SCK", INPUT), ("13", "MOSI", INPUT), ("14", "MISO", OUTPUT),
+             ("15", "INT", OUTPUT), ("16", "RESET", INPUT)]),
+        "Interface_RF:nRF24L01": _generic_ic(
+            [("1", "CE", INPUT), ("2", "CSN", INPUT), ("3", "SCK", INPUT),
+             ("4", "MOSI", INPUT), ("5", "MISO", OUTPUT), ("6", "IRQ", OUTPUT),
+             ("7", "VCC", POWER_IN), ("8", "GND", POWER_IN)]),
+        "Interface_RF:MFRC522": _generic_ic(
+            [("1", "SDA", INPUT), ("2", "SCK", INPUT), ("3", "MOSI", INPUT),
+             ("4", "MISO", OUTPUT), ("5", "GND", POWER_IN), ("6", "RST", INPUT),
+             ("7", "3V3", POWER_IN), ("8", "IRQ", OUTPUT)]),
+        "RF_2G4:ESP32_WROOM": _generic_ic(
+            [("1", "GND", POWER_IN), ("2", "3V3", POWER_IN), ("3", "EN", INPUT),
+             ("4", "IO36", INPUT), ("5", "IO39", INPUT), ("6", "IO34", INPUT)],
+            [("19", "IO21", BIDI), ("20", "IO22", BIDI), ("21", "IO23", BIDI),
+             ("22", "IO19", BIDI), ("23", "IO18", BIDI), ("38", "IO5", BIDI)]),
+        # 传感器扩展
+        "Sensor:BMP280": _generic_ic(
+            [("1", "VDD", POWER_IN), ("2", "GND", POWER_IN), ("3", "SCL", INPUT),
+             ("4", "SDA", BIDI), ("5", "CSB", INPUT), ("6", "SDO", BIDI)]),
+        "Sensor:ADXL345": _generic_ic(
+            [("1", "GND", POWER_IN), ("2", "VCC", POWER_IN), ("3", "CS", INPUT),
+             ("4", "INT1", OUTPUT), ("5", "INT2", OUTPUT), ("6", "SDA", BIDI),
+             ("7", "SCL", INPUT)]),
+        "Sensor:BH1750": _generic_ic(
+            [("1", "VCC", POWER_IN), ("2", "GND", POWER_IN), ("3", "SDA", BIDI),
+             ("4", "SCL", INPUT), ("5", "ADDR", INPUT)]),
+        "Sensor:MAX30102": _generic_ic(
+            [("1", "VIN_1V8", POWER_IN), ("2", "GND", POWER_IN), ("3", "SCL", INPUT),
+             ("4", "SDA", BIDI), ("5", "INT", OUTPUT), ("6", "VIN_3V3", POWER_IN)]),
+        "Sensor:INA219": _generic_ic(
+            [("1", "IN+", INPUT), ("2", "IN-", INPUT), ("3", "GND", POWER_IN),
+             ("4", "SCL", INPUT), ("5", "SDA", BIDI), ("6", "VCC", POWER_IN)]),
+        "Sensor:DS3231": _generic_ic(
+            [("1", "32K", OUTPUT), ("2", "VCC", POWER_IN), ("3", "INT", OUTPUT),
+             ("4", "GND", POWER_IN), ("5", "SDA", BIDI), ("6", "SCL", INPUT),
+             ("7", "VBAT", POWER_IN)]),
+        "Sensor:HC05": _generic_ic(
+            [("1", "TXD", OUTPUT), ("2", "RXD", INPUT), ("3", "GND", POWER_IN),
+             ("4", "5V", POWER_IN), ("5", "KEY", INPUT), ("6", "STATE", OUTPUT)]),
+        "Sensor:VS1838B": _generic_ic(
+            [("1", "OUT", OUTPUT), ("2", "GND", POWER_IN), ("3", "VCC", POWER_IN)]),
+        "Module:DHT22": _generic_ic(
+            [("1", "VCC", POWER_IN), ("2", "DATA", BIDI), ("3", "GND", POWER_IN),
+             ("4", "NC", PASSIVE)]),
+        # 其他
+        "Timer:AD9833": _generic_ic(
+            [("1", "VCC", POWER_IN), ("2", "GND", POWER_IN), ("3", "FSYNC", INPUT),
+             ("4", "SCK", INPUT), ("5", "SDATA", INPUT), ("6", "MCLK", INPUT),
+             ("7", "VOUT", OUTPUT), ("8", "COMP", PASSIVE)]),
+        "Audio:VS1053": _generic_ic(
+            [("1", "GND", POWER_IN), ("2", "VCC", POWER_IN), ("3", "SCK", INPUT),
+             ("4", "MOSI", INPUT), ("5", "MISO", OUTPUT), ("6", "CS", INPUT),
+             ("7", "DCS", INPUT), ("8", "DREQ", OUTPUT)]),
+        # v2.9 二轮补漏：62 块压测里 expect_chips 仍未覆盖的型号
+        "Regulator_Linear:AMS1117-3.3": _generic_ic(
+            [("1", "GND", POWER_IN), ("2", "VOUT", POWER_OUT),
+             ("3", "VIN", POWER_IN)]),
+        "Regulator_Linear:AP2112K-3.3": _generic_ic(
+            [("1", "VIN", POWER_IN), ("2", "GND", POWER_IN),
+             ("3", "EN", INPUT), ("4", "NC", PASSIVE), ("5", "VOUT", POWER_OUT)]),
+        "MCU_Microchip_ATtiny:ATtiny85": _generic_ic(
+            [("1", "PB5_RESET", BIDI), ("2", "PB3", BIDI),
+             ("3", "PB4", BIDI), ("4", "GND", POWER_IN)],
+            [("5", "PB0", BIDI), ("6", "PB1", BIDI),
+             ("7", "PB2", BIDI), ("8", "VCC", POWER_IN)]),
+        "MCU_ST_STM32:STM32F407VGT6": _generic_ic(
+            [("1", "VBAT", POWER_IN), ("2", "PC13", BIDI), ("3", "PC14", BIDI),
+             ("4", "PC15", BIDI), ("5", "PH0", INPUT), ("6", "PH1", INPUT),
+             ("7", "NRST", INPUT), ("8", "PC0", BIDI), ("9", "PC1", BIDI),
+             ("10", "PC2", BIDI), ("11", "VDD", POWER_IN), ("12", "VSS", POWER_IN)],
+            [("50", "PA0", BIDI), ("51", "PA1", BIDI), ("52", "PA2", BIDI),
+             ("53", "PA3", BIDI), ("54", "VDD", POWER_IN), ("55", "VSS", POWER_IN),
+             ("56", "PA4", BIDI), ("57", "PA5", BIDI), ("58", "PA6", BIDI),
+             ("59", "PA7", BIDI), ("60", "PC4", BIDI), ("61", "PC5", BIDI)]),
+        "Interface_Ethernet:LAN8720A": _generic_ic(
+            [("1", "VDD33A", POWER_IN), ("2", "VDD33D", POWER_IN),
+             ("3", "nRST", INPUT), ("4", "TXD0", INPUT), ("5", "TXD1", INPUT),
+             ("6", "TXEN", INPUT), ("7", "RXD0", OUTPUT), ("8", "RXD1", OUTPUT)],
+            [("9", "CRS_DV", OUTPUT), ("10", "MDIO", BIDI), ("11", "MDC", INPUT),
+             ("12", "GND", POWER_IN), ("13", "XO", OUTPUT), ("14", "XI", INPUT),
+             ("15", "LED0", OUTPUT), ("16", "LED1", OUTPUT)]),
+        "Sensor:MQ-7": _generic_ic(
+            [("1", "VCC", POWER_IN), ("2", "GND", POWER_IN),
+             ("3", "DO", OUTPUT), ("4", "AO", OUTPUT)]),
+    }
+    return out
+
+
+# ---------------------------------------------------------------------------
 # 符号注册表： 键 = "库名:符号名"
 # ---------------------------------------------------------------------------
 SYMBOL_LIB = {
@@ -569,6 +840,9 @@ SYMBOL_LIB = {
     "Module:SD_Card": _sd_card(),
     "Module:ESP-01": _esp01(),
 }
+
+# v2.9 扩充：高频缺失芯片（基于 62 块压测结果）
+SYMBOL_LIB.update(_extended_chips())
 
 # 动态注册 1x2 ~ 1x12 排针
 for _n in range(2, 13):

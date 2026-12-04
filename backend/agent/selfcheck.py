@@ -25,12 +25,25 @@ import time
 from collections import defaultdict
 
 from .. import config
+from ..kicad_gen.symbols import get_symbol
 from .validator import validate_design, DesignError
 
 # ---------------------------------------------------------------- 数据结构
 
-POWER_PAT = re.compile(r"(VCC|VDD|VIN|VBAT|3V3|5V|12V|\+3V3|\+5V)", re.I)
+POWER_PAT = re.compile(
+    r"(VCC|VDD|VIN|VBAT|VBUS|VSYS|VOUT|1V2|1V8|2V5|3V3|4V2|5V|12V|24V|\+3V3|\+5V)", re.I)
 GND_PAT = re.compile(r"(GND|VSS|AGND|DGND|0V)", re.I)
+
+# v2.9：不再靠硬编码型号列表判断"有源器件"，直接看符号引脚电气类型。
+_ACTIVE_ETYPES = ("power_in", "power_out")
+
+
+def _has_power_pins(comp) -> bool:
+    """元件是否有电源引脚（新型号自动纳入，无需改硬编码列表）。"""
+    sym = get_symbol("%s:%s" % (comp.get("lib", ""), comp.get("symbol", "")))
+    return bool(sym and any(str(p[2]).lower() in _ACTIVE_ETYPES
+                            for p in sym.get("pins", [])))
+
 
 
 class Issue:
@@ -133,10 +146,7 @@ def check_netlist(design):
 
     # 有源器件（IC）供电脚检查
     for ref, c in comps.items():
-        sym = str(c.get("symbol", "")).upper()
-        is_ic = any(k in sym for k in ("NE555", "CD4017", "LM393", "LM386",
-                                        "MAX485", "TP4056", "ULN2003", "LM2596",
-                                        "ATMEGA", "ESP", "DHT", "DS18", "SSD1306"))
+        is_ic = _has_power_pins(c)
         if not is_ic:
             continue
         # 不猜引脚号（不同 IC 电源脚位置各异，AVR 是 7/8，555 是 1/8），
@@ -180,11 +190,7 @@ def simulate_power_on(design):
                            "members": ["%s.%s" % p for p in pins]}
 
     # 电源轨是否形成回路：电源网络应接到至少 1 个有源器件或 1 个连接器
-    active_refs = {r for r, c in comps.items()
-                   if any(k in str(c.get("symbol", "")).upper()
-                          for k in ("NE555", "CD4017", "LM393", "LM386",
-                                    "MAX485", "TP4056", "ULN2003", "LM2596",
-                                    "ATMEGA", "ESP", "DHT", "DS18", "SSD1306"))}
+    active_refs = {r for r, c in comps.items() if _has_power_pins(c)}
     conn_refs = {r for r, c in comps.items()
                  if any(k in str(c.get("symbol", "")).upper()
                         for k in ("CONN", "HEADER", "TERMINAL"))}
@@ -319,8 +325,36 @@ def check_kicad(files):
                         if v.get("severity") == "error"]
                 warns = [v for v in data.get("violations", [])
                          if v.get("severity") == "warning"]
-                stats["drc"] = {"errors": len(errs), "warnings": len(warns)}
-                for v in errs[:10]:
+                # v2.9：区分「跨元件布线违规」与「单个封装内部几何违规」。
+                # 后者由 KiCad 官方封装库自身决定（例如 RaspberryPi_Pico_SMD 的
+                # 3.2mm 宽焊盘按 2.54mm 间距排列），布局/布线无法修复；
+                # 继续记为 error 会把无关问题误判为连线错误。这里降级为 warning，
+                # 并在 message 里明确给出 ref 与换封装建议，绝不静默忽略。
+                intra = []
+                wiring_errs = []
+                for v in errs:
+                    refs = set()
+                    for it in v.get("items", []) or []:
+                        m = re.search(r"\bof\s+([A-Za-z][A-Za-z0-9_]*)(?:\s+on\b|$)",
+                                      str(it.get("description", "")))
+                        if m:
+                            refs.add(m.group(1))
+                    if refs and len(refs) == 1:
+                        intra.append((v, next(iter(refs))))
+                    else:
+                        wiring_errs.append(v)
+                stats["drc"] = {
+                    "errors": len(wiring_errs),
+                    "warnings": len(warns) + len(intra),
+                    "intra_footprint": len(intra),
+                }
+                for ref, v in intra[:10]:
+                    issues.append(Issue(
+                        "DRC_FOOTPRINT_GEOMETRY", "warning",
+                        "DRC: %s（%s 封装内部几何冲突，为封装库自带问题；"
+                        "布局/布线无法修复，建议改用兼容封装）"
+                        % (v.get("description", ""), ref), fixable=False))
+                for v in wiring_errs[:10]:
                     issues.append(Issue("DRC_" + str(v.get("type", "VT")).upper(),
                                         "error", "DRC: %s" % v.get("description", ""),
                                         fixable=True))

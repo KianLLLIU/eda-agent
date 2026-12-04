@@ -36,8 +36,18 @@ from ..kicad_gen import (
 )
 from . import nlu
 from .llm import LLMClient, LLMError, extract_json
-from .prompts import SYSTEM_PROMPT, build_user_prompt
+from .prompts import SYSTEM_PROMPT, build_user_prompt, missing_named_chips
 from .validator import validate_design, DesignError
+
+
+def _assert_named_chips(design: dict, requirement: str) -> None:
+    """v2.9 型号保真闸门：用户点名且符号表支持的芯片不允许被替换掉。"""
+    missing = missing_named_chips(design, requirement)
+    if missing:
+        raise DesignError(
+            "需求点名的器件未出现在设计中：%s；请补回这些型号（value 写明型号），"
+            "并把电源脚、地脚和主要信号脚接入网络，禁止用相近芯片替代。"
+            % "、".join(missing))
 
 # 内置模板索引（v2.1 扩充为 23 块板子，按用途分类）
 TEMPLATES = {
@@ -229,8 +239,9 @@ def generate_design_json(requirement: str, use_llm: bool = None,
         content = ""
         try:
             content = client.chat_json(messages, temperature=0.1, json_mode=True)
-            design = extract_json(content)
-            return validate_design(design), f"llm:{client.mode}"
+            design = validate_design(extract_json(content))
+            _assert_named_chips(design, requirement)
+            return design, f"llm:{client.mode}"
         except (LLMError, DesignError) as e:
             # 校验失败（典型：模型按通用知识编造了字母引脚名如 LED2.K）时，
             # 把具体错误反馈给模型自纠一次，避免整块复杂需求白白降级到模板。
@@ -244,13 +255,16 @@ def generate_design_json(requirement: str, use_llm: bool = None,
                                 "你上一步输出的设计未通过校验，错误：%s\n"
                                 "请输出修正后的完整 JSON。特别注意：引脚号必须使用符号表中的"
                                 "数字编号（1、2、3…），禁止字母别名（A/K/B/C/E）或编造引脚；"
-                                "每个引脚只能出现在一个网络里，禁止跨网复用（会造成短路）。"
-                                "元件编号与网络结构保持不变。只输出 JSON。" % last_err)},
+                                "每个引脚只能出现在一个网络里，禁止跨网复用（会造成短路）；"
+                                "若错误与点名器件缺失有关，必须补回该型号并接好电源/地/信号脚，"
+                                "允许为此增加必要的元件和网络，其余合理结构保持不变。只输出 JSON。"
+                                % last_err)},
                         ]
                         cur = client.chat_json(fix_messages, temperature=0.0,
                                                json_mode=True, retries=1)
-                        design2 = extract_json(cur)
-                        return validate_design(design2), f"llm:{client.mode}(自纠{fix_i+1})"
+                        design2 = validate_design(extract_json(cur))
+                        _assert_named_chips(design2, requirement)
+                        return design2, f"llm:{client.mode}(自纠{fix_i+1})"
                     except DesignError as e2:
                         last_err = e2
                     except LLMError:
