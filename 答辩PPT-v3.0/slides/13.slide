@@ -1,0 +1,48 @@
+<Slide style={{ width: 1280, height: 720, padding: '42px 60px 56px 60px', background: '#FFFFFF', position: 'relative' }}>
+  <Box style={{ position: 'absolute', top: 0, left: 0, width: 1280, height: 8, background: '#1E4FA8' }} />
+  <Text style={{ fontSize: 33, color: '#0E3F8C', fontWeight: 'bold' }}>创新点与局限</Text>
+  <Box style={{ width: 1160, height: 1, background: '#D6DCE5', marginTop: 10 }} />
+  <Text style={{ fontSize: 17, color: '#4A5568', marginTop: 12 }}>诚实报告能力边界，也是工程交付的一部分</Text>
+
+  <Box style={{ flexDirection: 'row', gap: 18, marginTop: 22 }}>
+    <Box style={{ flex: 1, height: 350, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: 20 }}>
+      <Text style={{ fontSize: 21, color: '#0E3F8C', fontWeight: 'bold' }}>四个创新点</Text>
+      <Box style={{ flexDirection: 'column', gap: 10, marginTop: 14 }}>
+        {[
+          '① 真实工程场景驱动的迭代方法——用立项级系统板逼出真实漏洞',
+          '② 通道容错工程化——SSE 断流抢救 + 重试，避免网络抖动毁板',
+          '③ 工程化通电判据——区分有源 IC 与合法外部预留',
+          '④ 可解释三维评分——「好不好」变成 100 分 + 逐条扣分',
+        ].map((t, i) => (
+          <Box key={i} style={{ background: '#FFFFFF', borderRadius: 6, padding: '10px 13px' }}>
+            <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.5 }}>{t}</Text>
+          </Box>
+        ))}
+      </Box>
+    </Box>
+    <Box style={{ flex: 1, height: 350, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: 20 }}>
+      <Text style={{ fontSize: 21, color: '#D9534F', fontWeight: 'bold' }}>已知局限</Text>
+      <Box style={{ flexDirection: 'column', gap: 9, marginTop: 14 }}>
+        {[
+          '通电模拟是静态 BFS，非 SPICE 瞬态仿真',
+          'Hy4 单板 4~5 分钟，连跑尾部有抖动风险',
+          '新增符号为引脚级简化模型，需人工复核',
+          '本机无 Inno Setup，v3.0 仅交付便携版',
+          '功能判定基于文本证据，新说法需登记 token',
+        ].map((t, i) => (
+          <Box key={i} style={{ background: '#FFFFFF', borderRadius: 6, padding: '9px 13px' }}>
+            <Text style={{ fontSize: 14, color: '#4A5568', lineHeight: 1.5 }}>{t}</Text>
+          </Box>
+        ))}
+      </Box>
+    </Box>
+  </Box>
+  <Box style={{ marginTop: 16, height: 82, background: '#E8EFF8', borderRadius: 8, padding: '14px 22px' }}>
+    <Text style={{ fontSize: 18, color: '#0E3F8C', fontWeight: 'bold' }}>后续方向</Text>
+    <Text style={{ fontSize: 15, color: '#4A5568', marginTop: 6 }}>接入 ngspice 瞬态验证 · 双通道策略压到 3 分钟 · 评分权重场景化 · 补出 Setup 安装包</Text>
+  </Box>
+  <Box style={{ position: 'absolute', bottom: 16, left: 60, width: 1160, flexDirection: 'row', justifyContent: 'space-between' }}>
+    <Text style={{ fontSize: 13, color: '#8B97A8' }}>EDA Agent · 山东大学未来技术学院 · v3.0.0</Text>
+    <Text style={{ fontSize: 13, color: '#8B97A8' }}>13 / 14</Text>
+  </Box>
+</Slide>

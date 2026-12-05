@@ -1,0 +1,40 @@
+=== boot pid=32052 ts=2026-12-05 14:40:15.015 cwd=E:\工作空间\eda-agent\答辩PPT-v3.0 argv="C:\Users\Kevin L\.workbuddy\binaries\node\versions\22.23.4-6\node_modules\@tencent\slidep\dist\index.js" upsert-dsl EDA-Agent答辩-v3.0.pptx --dsl-file slides/01.slide ===
+[2026-12-05 14:40:15.014] [INFO ] [pid=32052] [slide-version] fileId=DC66A15C version=0 filePath=E:\工作空间\eda-agent\答辩PPT-v3.0\EDA-Agent答辩-v3.0.pptx
+=== boot pid=17280 ts=2026-12-05 14:40:17.384 cwd=E:\工作空间\eda-agent\答辩PPT-v3.0 argv="C:\Users\Kevin L\.workbuddy\binaries\node\versions\22.23.4-6\node_modules\@tencent\slidep\dist\index.js" upsert-dsl EDA-Agent答辩-v3.0.pptx --dsl-file slides/02.slide ===
+[2026-12-05 14:40:17.384] [INFO ] [pid=17280] [slide-version] fileId=DC66A15C version=1 filePath=E:\工作空间\eda-agent\答辩PPT-v3.0\EDA-Agent答辩-v3.0.pptx
+=== boot pid=29444 ts=2026-12-05 14:40:19.804 cwd=E:\工作空间\eda-agent\答辩PPT-v3.0 argv="C:\Users\Kevin L\.workbuddy\binaries\node\versions\22.23.4-6\node_modules\@tencent\slidep\dist\index.js" upsert-dsl EDA-Agent答辩-v3.0.pptx --dsl-file slides/03.slide ===
+[2026-12-05 14:40:19.803] [INFO ] [pid=29444] [slide-version] fileId=DC66A15C version=2 filePath=E:\工作空间\eda-agent\答辩PPT-v3.0\EDA-Agent答辩-v3.0.pptx
+=== boot pid=30648 ts=2026-12-05 14:40:22.207 cwd=E:\工作空间\eda-agent\答辩PPT-v3.0 argv="C:\Users\Kevin L\.workbuddy\binaries\node\versions\22.23.4-6\node_modules\@tencent\slidep\dist\index.js" upsert-dsl EDA-Agent答辩-v3.0.pptx --dsl-file slides/04.slide ===
+[2026-12-05 14:40:22.206] [INFO ] [pid=30648] [slide-version] fileId=DC66A15C version=3 filePath=E:\工作空间\eda-agent\答辩PPT-v3.0\EDA-Agent答辩-v3.0.pptx
+=== boot pid=33576 ts=2026-12-05 14:40:24.646 cwd=E:\工作空间\eda-agent\答辩PPT-v3.0 argv="C:\Users\Kevin L\.workbuddy\binaries\node\versions\22.23.4-6\node_modules\@tencent\slidep\dist\index.js" upsert-dsl EDA-Agent答辩-v3.0.pptx --dsl-file slides/05.slide ===
+[2026-12-05 14:40:24.645] [INFO ] [pid=33576] [slide-version] fileId=DC66A15C version=4 filePath=E:\工作空间\eda-agent\答辩PPT-v3.0\EDA-Agent答辩-v3.0.pptx
+=== boot pid=30464 ts=2026-12-05 14:40:27.183 cwd=E:\工作空间\eda-agent\答辩PPT-v3.0 argv="C:\Users\Kevin L\.workbuddy\binaries\node\versions\22.23.4-6\node_modules\@tencent\slidep\dist\index.js" upsert-dsl EDA-Agent答辩-v3.0.pptx --dsl-file slides/06.slide ===
+[2026-12-05 14:40:27.182] [INFO ] [pid=30464] [slide-version] fileId=DC66A15C version=5 filePath=E:\工作空间\eda-agent\答辩PPT-v3.0\EDA-Agent答辩-v3.0.pptx
+=== boot pid=27872 ts=2026-12-05 14:40:29.776 cwd=E:\工作空间\eda-agent\答辩PPT-v3.0 argv="C:\Users\Kevin L\.workbuddy\binaries\node\versions\22.23.4-6\node_modules\@tencent\slidep\dist\index.js" upsert-dsl EDA-Agent答辩-v3.0.pptx --dsl-file slides/07.slide ===
+[2026-12-05 14:40:29.775] [INFO ] [pid=27872] [slide-version] fileId=DC66A15C version=6 filePath=E:\工作空间\eda-agent\答辩PPT-v3.0\EDA-Agent答辩-v3.0.pptx
+=== boot pid=28060 ts=2026-12-05 14:40:32.272 cwd=E:\工作空间\eda-agent\答辩PPT-v3.0 argv="C:\Users\Kevin L\.workbuddy\binaries\node\versions\22.23.4-6\node_modules\@tencent\slidep\dist\index.js" upsert-dsl EDA-Agent答辩-v3.0.pptx --dsl-file slides/08.slide ===
+[2026-12-05 14:40:32.271] [INFO ] [pid=28060] [slide-version] fileId=DC66A15C version=7 filePath=E:\工作空间\eda-agent\答辩PPT-v3.0\EDA-Agent答辩-v3.0.pptx
+=== boot pid=23780 ts=2026-12-05 14:40:34.760 cwd=E:\工作空间\eda-agent\答辩PPT-v3.0 argv="C:\Users\Kevin L\.workbuddy\binaries\node\versions\22.23.4-6\node_modules\@tencent\slidep\dist\index.js" upsert-dsl EDA-Agent答辩-v3.0.pptx --dsl-file slides/09.slide ===
+[2026-12-05 14:40:34.760] [INFO ] [pid=23780] [slide-version] fileId=DC66A15C version=8 filePath=E:\工作空间\eda-agent\答辩PPT-v3.0\EDA-Agent答辩-v3.0.pptx
+=== boot pid=24000 ts=2026-12-05 14:40:37.283 cwd=E:\工作空间\eda-agent\答辩PPT-v3.0 argv="C:\Users\Kevin L\.workbuddy\binaries\node\versions\22.23.4-6\node_modules\@tencent\slidep\dist\index.js" upsert-dsl EDA-Agent答辩-v3.0.pptx --dsl-file slides/10.slide ===
+[2026-12-05 14:40:37.282] [INFO ] [pid=24000] [slide-version] fileId=DC66A15C version=9 filePath=E:\工作空间\eda-agent\答辩PPT-v3.0\EDA-Agent答辩-v3.0.pptx
+=== boot pid=29524 ts=2026-12-05 14:40:39.778 cwd=E:\工作空间\eda-agent\答辩PPT-v3.0 argv="C:\Users\Kevin L\.workbuddy\binaries\node\versions\22.23.4-6\node_modules\@tencent\slidep\dist\index.js" upsert-dsl EDA-Agent答辩-v3.0.pptx --dsl-file slides/11.slide ===
+[2026-12-05 14:40:39.778] [INFO ] [pid=29524] [slide-version] fileId=DC66A15C version=10 filePath=E:\工作空间\eda-agent\答辩PPT-v3.0\EDA-Agent答辩-v3.0.pptx
+=== boot pid=28200 ts=2026-12-05 14:40:42.294 cwd=E:\工作空间\eda-agent\答辩PPT-v3.0 argv="C:\Users\Kevin L\.workbuddy\binaries\node\versions\22.23.4-6\node_modules\@tencent\slidep\dist\index.js" upsert-dsl EDA-Agent答辩-v3.0.pptx --dsl-file slides/12.slide ===
+[2026-12-05 14:40:42.293] [INFO ] [pid=28200] [slide-version] fileId=DC66A15C version=11 filePath=E:\工作空间\eda-agent\答辩PPT-v3.0\EDA-Agent答辩-v3.0.pptx
+=== boot pid=28692 ts=2026-12-05 14:40:44.825 cwd=E:\工作空间\eda-agent\答辩PPT-v3.0 argv="C:\Users\Kevin L\.workbuddy\binaries\node\versions\22.23.4-6\node_modules\@tencent\slidep\dist\index.js" upsert-dsl EDA-Agent答辩-v3.0.pptx --dsl-file slides/13.slide ===
+[2026-12-05 14:40:44.824] [INFO ] [pid=28692] [slide-version] fileId=DC66A15C version=12 filePath=E:\工作空间\eda-agent\答辩PPT-v3.0\EDA-Agent答辩-v3.0.pptx
+=== boot pid=2016 ts=2026-12-05 14:40:47.407 cwd=E:\工作空间\eda-agent\答辩PPT-v3.0 argv="C:\Users\Kevin L\.workbuddy\binaries\node\versions\22.23.4-6\node_modules\@tencent\slidep\dist\index.js" upsert-dsl EDA-Agent答辩-v3.0.pptx --dsl-file slides/14.slide ===
+[2026-12-05 14:40:47.406] [INFO ] [pid=2016] [slide-version] fileId=DC66A15C version=13 filePath=E:\工作空间\eda-agent\答辩PPT-v3.0\EDA-Agent答辩-v3.0.pptx
+=== boot pid=29888 ts=2026-12-05 14:41:40.052 cwd=E:\工作空间\eda-agent\答辩PPT-v3.0 argv="C:\Users\Kevin L\.workbuddy\binaries\node\versions\22.23.4-6\node_modules\@tencent\slidep\dist\index.js" upsert-dsl EDA-Agent答辩-v3.0.pptx --dsl-file slides/12.slide --page-index 11 ===
+[2026-12-05 14:41:40.052] [INFO ] [pid=29888] [slide-version] fileId=DC66A15C version=14 filePath=E:\工作空间\eda-agent\答辩PPT-v3.0\EDA-Agent答辩-v3.0.pptx
+=== boot pid=33684 ts=2026-12-05 14:41:52.262 cwd=E:\工作空间\eda-agent\答辩PPT-v3.0 argv="C:\Users\Kevin L\.workbuddy\binaries\node\versions\22.23.4-6\node_modules\@tencent\slidep\dist\index.js" screenshot EDA-Agent答辩-v3.0.pptx --page-index 0 --out preview-01.png ===
+[2026-12-05 14:41:52.261] [INFO ] [pid=33684] [slide-version] fileId=DC66A15C version=15 filePath=E:\工作空间\eda-agent\答辩PPT-v3.0\EDA-Agent答辩-v3.0.pptx
+=== boot pid=32064 ts=2026-12-05 14:42:07.988 cwd=E:\工作空间\eda-agent\答辩PPT-v3.0 argv="C:\Users\Kevin L\.workbuddy\binaries\node\versions\22.23.4-6\node_modules\@tencent\slidep\dist\index.js" screenshot EDA-Agent答辩-v3.0.pptx --page-index 9 --out preview-10.png ===
+[2026-12-05 14:42:07.988] [INFO ] [pid=32064] [slide-version] fileId=DC66A15C version=15 filePath=E:\工作空间\eda-agent\答辩PPT-v3.0\EDA-Agent答辩-v3.0.pptx
+=== boot pid=14852 ts=2026-12-05 14:42:11.101 cwd=E:\工作空间\eda-agent\答辩PPT-v3.0 argv="C:\Users\Kevin L\.workbuddy\binaries\node\versions\22.23.4-6\node_modules\@tencent\slidep\dist\index.js" screenshot EDA-Agent答辩-v3.0.pptx --page-index 8 --out preview-09.png ===
+[2026-12-05 14:42:11.101] [INFO ] [pid=14852] [slide-version] fileId=DC66A15C version=15 filePath=E:\工作空间\eda-agent\答辩PPT-v3.0\EDA-Agent答辩-v3.0.pptx
+=== boot pid=31664 ts=2026-12-05 14:42:26.252 cwd=E:\工作空间\eda-agent\答辩PPT-v3.0 argv="C:\Users\Kevin L\.workbuddy\binaries\node\versions\22.23.4-6\node_modules\@tencent\slidep\dist\index.js" upsert-dsl EDA-Agent答辩-v3.0.pptx --dsl-file slides/10.slide --page-index 9 ===
+[2026-12-05 14:42:26.251] [INFO ] [pid=31664] [slide-version] fileId=DC66A15C version=15 filePath=E:\工作空间\eda-agent\答辩PPT-v3.0\EDA-Agent答辩-v3.0.pptx
+=== boot pid=14476 ts=2026-12-05 14:42:28.523 cwd=E:\工作空间\eda-agent\答辩PPT-v3.0 argv="C:\Users\Kevin L\.workbuddy\binaries\node\versions\22.23.4-6\node_modules\@tencent\slidep\dist\index.js" screenshot EDA-Agent答辩-v3.0.pptx --page-index 9 --out preview-10b.png ===
+[2026-12-05 14:42:28.522] [INFO ] [pid=14476] [slide-version] fileId=DC66A15C version=16 filePath=E:\工作空间\eda-agent\答辩PPT-v3.0\EDA-Agent答辩-v3.0.pptx

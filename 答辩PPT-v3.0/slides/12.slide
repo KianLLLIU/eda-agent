@@ -1,0 +1,44 @@
+<Slide style={{ width: 1280, height: 720, padding: '42px 60px 56px 60px', background: '#FFFFFF', position: 'relative' }}>
+  <Box style={{ position: 'absolute', top: 0, left: 0, width: 1280, height: 8, background: '#1E4FA8' }} />
+  <Text style={{ fontSize: 33, color: '#0E3F8C', fontWeight: 'bold' }}>版本演进与工程化交付</Text>
+  <Box style={{ width: 1160, height: 1, background: '#D6DCE5', marginTop: 10 }} />
+  <Text style={{ fontSize: 17, color: '#4A5568', marginTop: 12 }}>从 v2.9 到 v3.0：4 次提交 + 17 个 tag + 桌面交付</Text>
+
+  <Box style={{ flexDirection: 'row', gap: 18, marginTop: 22 }}>
+    <Box style={{ flex: 1, height: 300, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: 20 }}>
+      <Text style={{ fontSize: 20, color: '#0E3F8C', fontWeight: 'bold' }}>本轮版本演进</Text>
+      <Box style={{ flexDirection: 'column', gap: 9, marginTop: 14 }}>
+        {[
+          ['v2.9.0', '型号保真 + 功能落地', '62 块'],
+          ['v2.9.1', '容错净化 + 符号库扩展', '60 块'],
+          ['v2.9.2', '真实工程场景强化', '10 块'],
+          ['v3.0.0', '绘图评价系统', '评分'],
+        ].map((it, i) => (
+          <Box key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, background: i === 3 ? '#E8EFF8' : '#FFFFFF', borderRadius: 6, padding: '10px 13px' }}>
+            <Text style={{ fontSize: 16, color: '#1E4FA8', fontWeight: 'bold', width: 70 }}>{it[0]}</Text>
+            <Text style={{ fontSize: 15, color: '#1A2230', flex: 1 }}>{it[1]}</Text>
+            <Text style={{ fontSize: 14, color: '#8B97A8' }}>{it[2]}</Text>
+          </Box>
+        ))}
+      </Box>
+    </Box>
+    <Box style={{ flex: 1, height: 300, background: '#E8EFF8', borderRadius: 8, padding: 18 }}>
+      <Text style={{ fontSize: 20, color: '#0E3F8C', fontWeight: 'bold' }}>交付清单</Text>
+      <Text style={{ fontSize: 16, color: '#1A2230', marginTop: 10, lineHeight: 1.65 }}>
+        ✓ GitHub main 同步至 01f1fba<br />
+        ✓ 17 个 tag 全部推送<br />
+        ✓ v3.0.0 便携版 exe（22.9 MB）<br />
+        ✓ 完整交付包 zip + 使用说明<br />
+        ✓ 任务报告 + 答辩 PPT<br />
+        ✓ 三轮压测报告 + 评分系统说明
+      </Text>
+    </Box>
+  </Box>
+  <Box style={{ marginTop: 18, height: 78, background: '#0E3F8C', borderRadius: 8, justifyContent: 'center', padding: '0 26px' }}>
+    <Text style={{ fontSize: 19, color: '#FFFFFF' }}>构建验证：PyInstaller 6.22.3 · exe 实测 /api/health = 3.0.0 · /api/score = 200</Text>
+  </Box>
+  <Box style={{ position: 'absolute', bottom: 16, left: 60, width: 1160, flexDirection: 'row', justifyContent: 'space-between' }}>
+    <Text style={{ fontSize: 13, color: '#8B97A8' }}>EDA Agent · 山东大学未来技术学院 · v3.0.0</Text>
+    <Text style={{ fontSize: 13, color: '#8B97A8' }}>12 / 14</Text>
+  </Box>
+</Slide>

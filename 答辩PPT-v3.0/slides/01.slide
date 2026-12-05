@@ -1,0 +1,23 @@
+<Slide style={{ width: 1280, height: 720, padding: 0, background: '#FFFFFF', position: 'relative' }}>
+  <Box style={{ position: 'absolute', top: 0, left: 0, width: 1280, height: 14, background: '#1E4FA8' }} />
+  <Box style={{ position: 'absolute', top: 14, right: 0, width: 320, height: 706, background: '#F7F9FC' }} />
+  <svg width={300} height={430} viewBox='0 0 300 430' style={{ position: 'absolute', top: 175, right: 35, opacity: 0.55 }}>
+    <path d='M40 40 L40 120 L120 120 L120 210 L200 210 L200 300 L260 300' fill='none' stroke='#3D7BD9' strokeWidth='3' />
+    <path d='M260 40 L260 90 L180 90 L180 170 L100 170 L100 260 L40 260' fill='none' stroke='#D6DCE5' strokeWidth='3' />
+    <path d='M40 330 L120 330 L120 390 L260 390' fill='none' stroke='#1E4FA8' strokeWidth='3' />
+    <circle cx='40' cy='40' r='7' fill='#1E4FA8' /><circle cx='120' cy='120' r='7' fill='#1E4FA8' />
+    <circle cx='200' cy='210' r='7' fill='#1E4FA8' /><circle cx='260' cy='300' r='7' fill='#1E4FA8' />
+    <circle cx='120' cy='330' r='6' fill='#FFC107' /><circle cx='260' cy='390' r='6' fill='#FFC107' />
+  </svg>
+  <Box style={{ position: 'absolute', top: 145, left: 80, width: 850, flexDirection: 'column' }}>
+    <Text style={{ fontSize: 18, color: '#3D7BD9', fontWeight: 'bold', letterSpacing: 4 }}>AI AGENT · CIRCUIT DESIGN · QUALITY SCORING</Text>
+    <Text style={{ fontSize: 66, color: '#0E3F8C', fontWeight: 'bold', marginTop: 22, lineHeight: 1.15 }}>EDA Agent</Text>
+    <Text style={{ fontSize: 30, color: '#1E4FA8', fontWeight: 'bold', marginTop: 10 }}>自然语言驱动的 AI 电路设计智能体</Text>
+    <Text style={{ fontSize: 19, color: '#4A5568', marginTop: 28, lineHeight: 1.6 }}>
+      说一句人话，换一块电路板。<br />从需求理解到 KiCad 工程、通电验证与三维质量评分的完整闭环。
+    </Text>
+    <Box style={{ width: 620, height: 1, background: '#D6DCE5', marginTop: 32 }} />
+    <Text style={{ fontSize: 18, color: '#4A5568', marginTop: 24 }}>汇报人：Kian　｜　山东大学未来技术学院 · 智能感知工程</Text>
+    <Text style={{ fontSize: 16, color: '#8B97A8', marginTop: 10 }}>2026-12-05　·　v3.0.0　·　github.com/KianLLLIU/eda-agent</Text>
+  </Box>
+</Slide>

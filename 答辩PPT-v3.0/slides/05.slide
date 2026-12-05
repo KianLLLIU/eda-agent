@@ -1,0 +1,42 @@
+<Slide style={{ width: 1280, height: 720, padding: '42px 60px 56px 60px', background: '#FFFFFF', position: 'relative' }}>
+  <Box style={{ position: 'absolute', top: 0, left: 0, width: 1280, height: 8, background: '#1E4FA8' }} />
+  <Text style={{ fontSize: 33, color: '#0E3F8C', fontWeight: 'bold' }}>系统总体架构</Text>
+  <Box style={{ width: 1160, height: 1, background: '#D6DCE5', marginTop: 10 }} />
+  <Text style={{ fontSize: 17, color: '#4A5568', marginTop: 12 }}>五层架构：理解 → 生成 → 布线 → 保障 → 报告 + 评价</Text>
+
+  <Box style={{ flexDirection: 'row', gap: 20, marginTop: 24 }}>
+    <Box style={{ width: 770, flexDirection: 'column', gap: 9 }}>
+      {[
+        { n: '1', t: '理解层', d: 'NLU 意图/实体 · 口语场景推理 · 跨轮需求档案 · 知识库 · LLM 四通道', c: '#1E4FA8' },
+        { n: '2', t: '生成层', d: '设计 JSON 自纠 · 型号保真闸门 · 容错净化 · 模拟退火布局', c: '#2E5FB5' },
+        { n: '3', t: '布线层', d: 'Specctra DSN 导出 → Freerouting → SES 合并回 PCB（真实铜箔走线）', c: '#3D7BD9' },
+        { n: '4', t: '保障层', d: '网表电气自检 · 静态通电模拟 · KiCad ERC/DRC · 自动修正', c: '#5A8BDD' },
+        { n: '5', t: '报告与评价层', d: '工作汇报 · 原理讲解 · 设计质量评分（三维）· 扣分明细', c: '#7BA3E5' },
+      ].map((it, i) => (
+        <Box key={i} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 16, background: i === 4 ? '#E8EFF8' : '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 6, padding: '9px 16px' }}>
+          <Box style={{ width: 36, height: 36, background: it.c, borderRadius: 5, justifyContent: 'center', alignItems: 'center' }}>
+            <Text style={{ fontSize: 18, color: '#FFFFFF', fontWeight: 'bold' }}>{it.n}</Text>
+          </Box>
+          <Box style={{ flexDirection: 'column' }}>
+            <Text style={{ fontSize: 19, color: '#0E3F8C', fontWeight: 'bold' }}>{it.t}</Text>
+            <Text style={{ fontSize: 14, color: '#4A5568', marginTop: 2 }}>{it.d}</Text>
+          </Box>
+        </Box>
+      ))}
+    </Box>
+    <Box style={{ flex: 1, flexDirection: 'column', gap: 12 }}>
+      <Box style={{ flex: 1, background: '#0E3F8C', borderRadius: 8, padding: 20, flexDirection: 'column', justifyContent: 'center' }}>
+        <Text style={{ fontSize: 19, color: '#B9D0F0', fontWeight: 'bold' }}>技术栈</Text>
+        <Text style={{ fontSize: 17, color: '#FFFFFF', marginTop: 10, lineHeight: 1.8 }}>Python + FastAPI<br />原生前端 + WebView<br />KiCad 10 CLI<br />Freerouting<br />WorkBuddy Hy4</Text>
+      </Box>
+      <Box style={{ flex: 1, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: 20 }}>
+        <Text style={{ fontSize: 18, color: '#0E3F8C', fontWeight: 'bold' }}>设计哲学</Text>
+        <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 10, lineHeight: 1.7 }}>离线可跑 · 如实报告<br />可解释可学习 · 质量可量化</Text>
+      </Box>
+    </Box>
+  </Box>
+  <Box style={{ position: 'absolute', bottom: 16, left: 60, width: 1160, flexDirection: 'row', justifyContent: 'space-between' }}>
+    <Text style={{ fontSize: 13, color: '#8B97A8' }}>EDA Agent · 山东大学未来技术学院 · v3.0.0</Text>
+    <Text style={{ fontSize: 13, color: '#8B97A8' }}>05 / 14</Text>
+  </Box>
+</Slide>

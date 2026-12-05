@@ -1,0 +1,44 @@
+<Slide style={{ width: 1280, height: 720, padding: '42px 60px 56px 60px', background: '#FFFFFF', position: 'relative' }}>
+  <Box style={{ position: 'absolute', top: 0, left: 0, width: 1280, height: 8, background: '#1E4FA8' }} />
+  <Text style={{ fontSize: 33, color: '#0E3F8C', fontWeight: 'bold' }}>实验验证：三轮 132 块高难度压测</Text>
+  <Box style={{ width: 1160, height: 1, background: '#D6DCE5', marginTop: 10 }} />
+  <Text style={{ fontSize: 17, color: '#4A5568', marginTop: 12 }}>每次都如实记录失败、定位根因、修完再测</Text>
+
+  <Box style={{ flexDirection: 'row', gap: 16, marginTop: 24 }}>
+    {[
+      { r: '第一轮', n: '62 块', d: '合成高难度功能板', chip: '50.9% → 98.2%', feat: '40.0% → 77.8%', c: '#1E4FA8' },
+      { r: '第二轮', n: '60 块', d: '10 个全新领域', chip: '89.6% → 98.1%', feat: '93.4% → 98.6%', c: '#3D7BD9' },
+      { r: '第三轮', n: '10 块', d: '真实立项级系统板', chip: '100%（105/105）', feat: '99.3% → 100%', c: '#0E3F8C' },
+    ].map((it, i) => (
+      <Box key={i} style={{ flex: 1, height: 300, background: i === 2 ? '#E8EFF8' : '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: 20 }}>
+        <Text style={{ fontSize: 17, color: it.c, fontWeight: 'bold' }}>{it.r}</Text>
+        <Text style={{ fontSize: 34, color: '#0E3F8C', fontWeight: 'bold', marginTop: 8 }}>{it.n}</Text>
+        <Text style={{ fontSize: 15, color: '#4A5568', marginTop: 4 }}>{it.d}</Text>
+        <Box style={{ width: '100%', height: 1, background: '#D6DCE5', marginTop: 16 }} />
+        <Text style={{ fontSize: 15, color: '#4A5568', marginTop: 14 }}>芯片命中</Text>
+        <Text style={{ fontSize: 19, color: it.c, fontWeight: 'bold', marginTop: 3 }}>{it.chip}</Text>
+        <Text style={{ fontSize: 15, color: '#4A5568', marginTop: 12 }}>功能实现</Text>
+        <Text style={{ fontSize: 19, color: it.c, fontWeight: 'bold', marginTop: 3 }}>{it.feat}</Text>
+      </Box>
+    ))}
+  </Box>
+  <Box style={{ marginTop: 20, height: 150, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 8, padding: '18px 24px' }}>
+    <Text style={{ fontSize: 20, color: '#0E3F8C', fontWeight: 'bold' }}>第三轮终版：10/10 全达标</Text>
+    <Box style={{ flexDirection: 'row', gap: 30, marginTop: 14 }}>
+      {[
+        { k: '100%', d: '有效完成率' }, { k: '105/105', d: '芯片命中' },
+        { k: '100%', d: '连线正确' }, { k: '10/10', d: '三项全达标' },
+        { k: '299s', d: '平均耗时' },
+      ].map((it, i) => (
+        <Box key={i} style={{ flexDirection: 'column' }}>
+          <Text style={{ fontSize: 26, color: i === 4 ? '#4A5568' : '#1E4FA8', fontWeight: 'bold' }}>{it.k}</Text>
+          <Text style={{ fontSize: 14, color: '#8B97A8', marginTop: 3 }}>{it.d}</Text>
+        </Box>
+      ))}
+    </Box>
+  </Box>
+  <Box style={{ position: 'absolute', bottom: 16, left: 60, width: 1160, flexDirection: 'row', justifyContent: 'space-between' }}>
+    <Text style={{ fontSize: 13, color: '#8B97A8' }}>EDA Agent · 山东大学未来技术学院 · v3.0.0</Text>
+    <Text style={{ fontSize: 13, color: '#8B97A8' }}>08 / 14</Text>
+  </Box>
+</Slide>

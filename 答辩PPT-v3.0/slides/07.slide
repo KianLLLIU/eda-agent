@@ -1,0 +1,43 @@
+<Slide style={{ width: 1280, height: 720, padding: '42px 60px 56px 60px', background: '#FFFFFF', position: 'relative' }}>
+  <Box style={{ position: 'absolute', top: 0, left: 0, width: 1280, height: 8, background: '#1E4FA8' }} />
+  <Text style={{ fontSize: 33, color: '#0E3F8C', fontWeight: 'bold' }}>核心算法二：通道容错与通电判据</Text>
+  <Box style={{ width: 1160, height: 1, background: '#D6DCE5', marginTop: 10 }} />
+  <Text style={{ fontSize: 17, color: '#4A5568', marginTop: 12 }}>真实工程大板的两个工程化修复</Text>
+
+  <Box style={{ flexDirection: 'row', gap: 18, marginTop: 24 }}>
+    <Box style={{ flex: 1, height: 340, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: 22 }}>
+      <Text style={{ fontSize: 21, color: '#0E3F8C', fontWeight: 'bold' }}>① SSE 断流抢救 + 重试</Text>
+      <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 12, lineHeight: 1.7 }}>
+        14 芯片级联大板在 WorkBuddy 通道偶发 400s 断流，一次网络错误就整板降级模板、点名芯片全丢。
+      </Text>
+      <Box style={{ marginTop: 14, background: '#FFFFFF', borderRadius: 6, padding: '12px 14px' }}>
+        <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.75 }}>
+          · 超时 180s → 280s<br />
+          · 断流时已收片段能构成完整 JSON 直接复用<br />
+          · 网络错误整轮重试 1 次<br />
+          · 客户端 runner 超时 400s → 900s
+        </Text>
+      </Box>
+      <Text style={{ fontSize: 18, color: '#1E4FA8', fontWeight: 'bold', marginTop: 16 }}>W03/W04/W08 三块超时板全部恢复</Text>
+    </Box>
+    <Box style={{ flex: 1, height: 340, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: 22 }}>
+      <Text style={{ fontSize: 21, color: '#0E3F8C', fontWeight: 'bold' }}>② 通电判据工程化</Text>
+      <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 12, lineHeight: 1.7 }}>
+        92 元件大板上，220VAC 输入端子、未贴片晶振座被当"孤儿"误判 NG——它们本就是合法外部预留。
+      </Text>
+      <Box style={{ marginTop: 14, background: '#FFFFFF', borderRadius: 6, padding: '12px 14px' }}>
+        <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.75 }}>
+          · 有源 IC（有电源脚）孤立 → 严格拦截<br />
+          · 连接器/晶振/无源件孤立 → 判通过<br />
+          · 单封装内部几何冲突 → 降级 warning
+        </Text>
+      </Box>
+      <Text style={{ fontSize: 18, color: '#1E4FA8', fontWeight: 'bold', marginTop: 16 }}>连线正确率维持 100%，无误判</Text>
+    </Box>
+  </Box>
+  <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 18 }}>修复哲学：不把"检查失败"当"设计失败"，也不把"没检查"当"检查通过"。</Text>
+  <Box style={{ position: 'absolute', bottom: 16, left: 60, width: 1160, flexDirection: 'row', justifyContent: 'space-between' }}>
+    <Text style={{ fontSize: 13, color: '#8B97A8' }}>EDA Agent · 山东大学未来技术学院 · v3.0.0</Text>
+    <Text style={{ fontSize: 13, color: '#8B97A8' }}>07 / 14</Text>
+  </Box>
+</Slide>

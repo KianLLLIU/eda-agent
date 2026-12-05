@@ -1,0 +1,41 @@
+<Slide style={{ width: 1280, height: 720, padding: '42px 60px 56px 60px', background: '#FFFFFF', position: 'relative' }}>
+  <Box style={{ position: 'absolute', top: 0, left: 0, width: 1280, height: 8, background: '#1E4FA8' }} />
+  <Text style={{ fontSize: 33, color: '#0E3F8C', fontWeight: 'bold' }}>v3.0.0 核心新增：绘图评价系统</Text>
+  <Box style={{ width: 1160, height: 1, background: '#D6DCE5', marginTop: 10 }} />
+  <Text style={{ fontSize: 17, color: '#4A5568', marginTop: 12 }}>把「设计得好不好」变成 100 分制 + 可解释扣分</Text>
+
+  <Box style={{ flexDirection: 'row', gap: 18, marginTop: 22 }}>
+    {[
+      { t: '元件选取正确性', s: '35', d: '点名型号保真 20 · 器件合法可制造 10 · 位号唯一性 5', c: '#1E4FA8', pct: '100%' },
+      { t: '连线正确性', s: '35', d: '网表结构 12 · 通电模拟 12 · ERC/DRC 11', c: '#3D7BD9', pct: '100%' },
+      { t: '功能实现程度', s: '30', d: '功能证据覆盖 24 · 电源/地回路 6', c: '#5A8BDD', pct: '100%' },
+    ].map((it, i) => (
+      <Box key={i} style={{ flex: 1, height: 260, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: 20 }}>
+        <Text style={{ fontSize: 20, color: '#0E3F8C', fontWeight: 'bold' }}>{it.t}</Text>
+        <Text style={{ fontSize: 46, color: it.c, fontWeight: 'bold', marginTop: 8 }}>{it.s}<Text style={{ fontSize: 17, color: '#8B97A8' }}> 分</Text></Text>
+        <Box style={{ width: '100%', height: 6, background: '#E8EFF8', borderRadius: 3, marginTop: 10 }}>
+          <Box style={{ width: it.pct, height: 6, background: it.c, borderRadius: 3 }} />
+        </Box>
+        <Text style={{ fontSize: 15, color: '#4A5568', marginTop: 14, lineHeight: 1.7 }}>{it.d}</Text>
+      </Box>
+    ))}
+  </Box>
+  <Box style={{ marginTop: 18, flexDirection: 'row', gap: 18 }}>
+    <Box style={{ flex: 1, height: 150, background: '#0E3F8C', borderRadius: 8, padding: 20 }}>
+      <Text style={{ fontSize: 19, color: '#FFFFFF', fontWeight: 'bold' }}>双模式基准</Text>
+      <Text style={{ fontSize: 16, color: '#C9D9F0', marginTop: 10, lineHeight: 1.7 }}>
+        默认：从需求自动抽取点名型号与功能关键词<br />对标：显式传 expect_chips / expect_features
+      </Text>
+    </Box>
+    <Box style={{ flex: 1, height: 150, background: '#E8EFF8', borderRadius: 8, padding: 20 }}>
+      <Text style={{ fontSize: 19, color: '#0E3F8C', fontWeight: 'bold' }}>等级与扣分明细</Text>
+      <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 10, lineHeight: 1.7 }}>
+        S≥90 / A≥80 / B≥70 / C≥60 / D≥40 / E&lt;40<br />每个维度逐条列出缺失型号与未落地功能
+      </Text>
+    </Box>
+  </Box>
+  <Box style={{ position: 'absolute', bottom: 16, left: 60, width: 1160, flexDirection: 'row', justifyContent: 'space-between' }}>
+    <Text style={{ fontSize: 13, color: '#8B97A8' }}>EDA Agent · 山东大学未来技术学院 · v3.0.0</Text>
+    <Text style={{ fontSize: 13, color: '#8B97A8' }}>10 / 14</Text>
+  </Box>
+</Slide>

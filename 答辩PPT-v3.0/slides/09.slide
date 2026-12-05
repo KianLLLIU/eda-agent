@@ -1,0 +1,32 @@
+<Slide style={{ width: 1280, height: 720, padding: '42px 60px 56px 60px', background: '#FFFFFF', position: 'relative' }}>
+  <Box style={{ position: 'absolute', top: 0, left: 0, width: 1280, height: 8, background: '#1E4FA8' }} />
+  <Text style={{ fontSize: 33, color: '#0E3F8C', fontWeight: 'bold' }}>真实工程场景：10 块立项级系统板</Text>
+  <Box style={{ width: 1160, height: 1, background: '#D6DCE5', marginTop: 10 }} />
+  <Text style={{ fontSize: 17, color: '#4A5568', marginTop: 12 }}>不再是教学演示板，而是可立项的产品板需求</Text>
+
+  <Box style={{ flexDirection: 'column', gap: 8, marginTop: 20 }}>
+    {[
+      ['W01', '4-20mA 温度变送器', '环路供电 · AD620 仪表放大 · REF3030 基准 · 24V 降压链'],
+      ['W02', '24V 双路电机驱动', 'BTS7960 H 桥 · 光耦隔离 · 继电器预充 · 储能电容'],
+      ['W03', '三相导轨电能表', '三路电流采集 · DS3231+TPS63020 掉电记录 · RS485'],
+      ['W04', '多协议 IoT 网关', '以太网 + LoRa + CAN 三下行 · FRAM 断点续传'],
+      ['W05', '4 串 BMS 保护板', 'BQ76920 均衡 · DW01 二次保护 · 充电管理'],
+      ['W06', '双极性源表 SMU', '±9V 双电源 · IV 变换环路 · 磁珠单点接地'],
+      ['W07', '汽车 LIN 车门模块', 'TJA1020 · 低功耗常电 · TVS 抛负载保护'],
+      ['W08', '电吉他综合效果器', 'MSGEQ7 频谱 · LM386 监听 · AGND/DGND 隔离'],
+      ['W09', '太阳能 LoRa 墒情节点', '太阳能充电 · 多传感器 · 定时器唤醒'],
+      ['W10', '床旁生命体征监护', 'MAX30102 · 导联脱落比较 · 患者电气隔离'],
+    ].map((it, i) => (
+      <Box key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 16, height: 39, background: i % 2 === 0 ? '#F7F9FC' : '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 4, padding: '0 14px' }}>
+        <Text style={{ fontSize: 15, color: '#1E4FA8', fontWeight: 'bold', width: 44 }}>{it[0]}</Text>
+        <Text style={{ fontSize: 16, color: '#0E3F8C', fontWeight: 'bold', width: 240 }}>{it[1]}</Text>
+        <Text style={{ fontSize: 14, color: '#4A5568', flex: 1 }}>{it[2]}</Text>
+      </Box>
+    ))}
+  </Box>
+  <Text style={{ fontSize: 15, color: '#4A5568', marginTop: 14 }}>每块 7~14 颗点名芯片、11~18 项功能期望，强调多电源域、输入防护、地隔离与可制造性。</Text>
+  <Box style={{ position: 'absolute', bottom: 16, left: 60, width: 1160, flexDirection: 'row', justifyContent: 'space-between' }}>
+    <Text style={{ fontSize: 13, color: '#8B97A8' }}>EDA Agent · 山东大学未来技术学院 · v3.0.0</Text>
+    <Text style={{ fontSize: 13, color: '#8B97A8' }}>09 / 14</Text>
+  </Box>
+</Slide>

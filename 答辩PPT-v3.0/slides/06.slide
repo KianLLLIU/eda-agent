@@ -1,0 +1,43 @@
+<Slide style={{ width: 1280, height: 720, padding: '42px 60px 56px 60px', background: '#FFFFFF', position: 'relative' }}>
+  <Box style={{ position: 'absolute', top: 0, left: 0, width: 1280, height: 8, background: '#1E4FA8' }} />
+  <Text style={{ fontSize: 33, color: '#0E3F8C', fontWeight: 'bold' }}>核心算法一：型号保真与容错净化</Text>
+  <Box style={{ width: 1160, height: 1, background: '#D6DCE5', marginTop: 10 }} />
+  <Text style={{ fontSize: 17, color: '#4A5568', marginTop: 12 }}>用户点名的芯片必须保住——这是三轮压测最大的教训</Text>
+
+  <Box style={{ flexDirection: 'row', gap: 20, marginTop: 24 }}>
+    <Box style={{ flex: 1, height: 300, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: 22 }}>
+      <Text style={{ fontSize: 22, color: '#0E3F8C', fontWeight: 'bold' }}>问题：模型爱换芯片</Text>
+      <Text style={{ fontSize: 17, color: '#4A5568', marginTop: 14, lineHeight: 1.7 }}>
+        第一轮 62 块压测中，模型常把用户点名的 STM32F103、LM358、DW01 换成"相近型号"，芯片命中率仅 50.9%。
+      </Text>
+      <Box style={{ marginTop: 18, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 6, padding: '12px 16px' }}>
+        <Text style={{ fontSize: 15, color: '#D9534F', fontWeight: 'bold' }}>点名：STM32F103C8T6 + LM358</Text>
+        <Text style={{ fontSize: 15, color: '#4A5568', marginTop: 6 }}>输出：ATmega328P + OP07　✗</Text>
+      </Box>
+      <Text style={{ fontSize: 17, color: '#1E4FA8', fontWeight: 'bold', marginTop: 18 }}>修复后：98.2% → 终版 100%</Text>
+    </Box>
+    <Box style={{ flex: 1, height: 300, background: '#E8EFF8', borderRadius: 8, padding: 22 }}>
+      <Text style={{ fontSize: 22, color: '#0E3F8C', fontWeight: 'bold' }}>方案：三重保障</Text>
+      <Box style={{ flexDirection: 'column', gap: 12, marginTop: 14 }}>
+        {[
+          '① named_chips() 从需求抽点名型号（词边界 + 噪声过滤）',
+          '② Prompt 注入「必须逐个保留，禁止替换」硬约束',
+          '③ _assert_named_chips() 校验闸门，缺失触发定向自纠',
+          '④ 自纠失败 → sanitize_design() 容错净化，不再整板降级',
+        ].map((t, i) => (
+          <Box key={i} style={{ background: '#FFFFFF', borderRadius: 6, padding: '10px 14px' }}>
+            <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.5 }}>{t}</Text>
+          </Box>
+        ))}
+      </Box>
+    </Box>
+  </Box>
+  <Box style={{ marginTop: 20, height: 96, background: '#0E3F8C', borderRadius: 8, padding: '18px 26px', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+    <Text style={{ fontSize: 19, color: '#FFFFFF' }}>符号库：47 → 100 → <strong>113</strong> 个符号，覆盖三轮压测全部点名型号</Text>
+    <Text style={{ fontSize: 34, color: '#FFC107', fontWeight: 'bold' }}>113</Text>
+  </Box>
+  <Box style={{ position: 'absolute', bottom: 16, left: 60, width: 1160, flexDirection: 'row', justifyContent: 'space-between' }}>
+    <Text style={{ fontSize: 13, color: '#8B97A8' }}>EDA Agent · 山东大学未来技术学院 · v3.0.0</Text>
+    <Text style={{ fontSize: 13, color: '#8B97A8' }}>06 / 14</Text>
+  </Box>
+</Slide>

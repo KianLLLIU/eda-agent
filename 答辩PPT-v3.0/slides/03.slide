@@ -1,0 +1,33 @@
+<Slide style={{ width: 1280, height: 720, padding: '42px 60px 56px 60px', background: '#FFFFFF', position: 'relative' }}>
+  <Box style={{ position: 'absolute', top: 0, left: 0, width: 1280, height: 8, background: '#1E4FA8' }} />
+  <Text style={{ fontSize: 33, color: '#0E3F8C', fontWeight: 'bold' }}>研究背景与任务目标</Text>
+  <Box style={{ width: 1160, height: 1, background: '#D6DCE5', marginTop: 10 }} />
+  <Text style={{ fontSize: 17, color: '#4A5568', marginTop: 12 }}>电路设计的三重门槛，以及本轮要回答的两个问题</Text>
+
+  <Box style={{ flexDirection: 'row', gap: 18, marginTop: 26 }}>
+    {[
+      { t: '门槛一：专业术语', d: '器件型号、引脚编号、电气参数需长期积累；自然语言需求难以直接转成网表。', c: '#1E4FA8' },
+      { t: '门槛二：流程漫长', d: '选型 → 原理图 → 布线 → 自检 → 验证，链路长且工具繁杂。', c: '#3D7BD9' },
+      { t: '门槛三：验证困难', d: '短路、悬空、电源误接靠人工检查易漏；复杂板更依赖专业经验。', c: '#5A8BDD' },
+    ].map((it, i) => (
+      <Box key={i} style={{ flex: 1, height: 250, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: 22 }}>
+        <Box style={{ width: 44, height: 44, background: it.c, borderRadius: 6, justifyContent: 'center', alignItems: 'center' }}>
+          <Text style={{ fontSize: 22, color: '#FFFFFF', fontWeight: 'bold' }}>{i + 1}</Text>
+        </Box>
+        <Text style={{ fontSize: 22, color: '#0E3F8C', fontWeight: 'bold', marginTop: 18 }}>{it.t}</Text>
+        <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 10, lineHeight: 1.6 }}>{it.d}</Text>
+      </Box>
+    ))}
+  </Box>
+  <Box style={{ marginTop: 24, height: 176, background: '#E8EFF8', borderRadius: 8, padding: '20px 26px' }}>
+    <Text style={{ fontSize: 21, color: '#0E3F8C', fontWeight: 'bold' }}>本轮任务的两个问题</Text>
+    <Text style={{ fontSize: 18, color: '#1A2230', marginTop: 12, lineHeight: 1.7 }}>
+      ① 系统在<strong>真实高难度工程场景</strong>下正确率如何？暴露什么漏洞？　② 能否把「设计得好不好」变成<strong>可解释的量化分数</strong>？
+    </Text>
+    <Text style={{ fontSize: 17, color: '#4A5568', marginTop: 12 }}>答案：10 块真实工程板压测 + 三维评分系统（v3.0.0）。</Text>
+  </Box>
+  <Box style={{ position: 'absolute', bottom: 16, left: 60, width: 1160, flexDirection: 'row', justifyContent: 'space-between' }}>
+    <Text style={{ fontSize: 13, color: '#8B97A8' }}>EDA Agent · 山东大学未来技术学院 · v3.0.0</Text>
+    <Text style={{ fontSize: 13, color: '#8B97A8' }}>03 / 14</Text>
+  </Box>
+</Slide>
