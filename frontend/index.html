@@ -33,6 +33,9 @@
     </div>
 
     <div class="top-actions">
+      <button class="icon-btn" id="btnWorkspace" title="工作台：项目包 / 分享 / 云同步">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19a4.5 4.5 0 0 0 .8-8.9A6 6 0 0 0 6.4 8.6 4.2 4.2 0 0 0 7 19z"/><path d="M12 12v7M9 16l3-3 3 3"/></svg>
+      </button>
       <button class="icon-btn" id="btnNew" title="新建会话 (Ctrl+N)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
       </button>
@@ -157,7 +160,11 @@
         </div>
         <div class="chat-actions">
           <span class="hint-text" id="hintText">输入需求后回车发送</span>
-          <span class="kbd-hint">Ctrl+K 聚焦 · / 指令</span>
+          <span class="chat-actions-right">
+            <button class="tool-chip" id="btnAsync" type="button"
+                    title="提交后台任务，长耗时生成不阻塞连接">异步</button>
+            <span class="kbd-hint">Ctrl+K 聚焦 · / 指令</span>
+          </span>
         </div>
       </section>
     </aside>
@@ -245,6 +252,7 @@
               下载 KiCad 工程
             </a>
             <button class="btn-outline" id="btnOpenKicad" title="用本机 KiCad 打开工程">用 KiCad 打开</button>
+            <button class="btn-outline" id="btnCompare" title="与上一版设计对比">⇄ 对比上一版</button>
             <button class="btn-outline" id="btnVersion" title="版本历史与回退" hidden>v1</button>
             <button class="btn-outline" id="btnArchive" title="归档当前板子到离线库">⤓ 归档</button>
           </div>
@@ -262,6 +270,8 @@
           <button class="tool-chip" id="btnPrint">打印 / PDF</button>
         </div>
 
+        <div class="compare-panel" id="comparePanel" hidden></div>
+
         <div class="tabs" id="tabs">
           <button class="tab active" data-tab="bom">BOM 清单</button>
           <button class="tab" data-tab="netlist">网表连接</button>
@@ -270,6 +280,7 @@
           <button class="tab" data-tab="hardware">硬件需求</button>
           <button class="tab" data-tab="explain">原理讲解</button>
           <button class="tab" data-tab="selfcheck">自检报告</button>
+          <button class="tab" data-tab="locate">元件定位</button>
           <button class="tab" data-tab="json">设计 JSON</button>
         </div>
 
@@ -281,6 +292,7 @@
           <div class="panel" id="panel-hardware"></div>
           <div class="panel" id="panel-explain"></div>
           <div class="panel" id="panel-selfcheck"></div>
+          <div class="panel" id="panel-locate"></div>
           <div class="panel json-panel" id="panel-json">
             <div class="json-tools">
               <span class="json-hint">可直接编辑元件参数 / 网络，点「应用修改」重新生成工程与原理图</span>
@@ -486,6 +498,68 @@
     <div class="drawer-body">
       <p class="settings-note" style="margin-top:0">同一任务内的每次改动都会存一个快照。点「恢复」回到任意版本，工程文件会同步重生成。</p>
       <div class="version-list" id="versionList"><div class="empty-drawer">加载中…</div></div>
+    </div>
+  </aside>
+
+  <aside class="drawer wide" id="workspaceDrawer" hidden>
+    <div class="drawer-head">
+      <h2>工作台 · 项目包 / 分享 / 同步</h2>
+      <button class="icon-btn" data-close-drawer="workspaceDrawer">✕</button>
+    </div>
+    <div class="drawer-body">
+      <p class="settings-note" style="margin-top:0">
+        <b>.edaproj 项目包</b>= 设计 + BOM + 评分 + 可离线打开的分享页（单文件 HTML）。
+        「云同步」走两条实现：把包写进你已有的云盘同步目录（OneDrive / 坚果云等），或推到自建 HTTP 端点。
+      </p>
+
+      <label class="field-label">当前使用者（X-EDA-User，多人共用一台机器时各存各的）</label>
+      <div class="ws-row">
+        <input class="field-input" id="wsUser" placeholder="例如 alice" autocomplete="off">
+        <button class="btn-outline" id="wsUserSave">保存</button>
+      </div>
+      <p class="settings-note">只做分账、不做鉴权：填了名字就只看到自己名下会话。</p>
+
+      <label class="field-label" style="margin-top:14px">同步方式</label>
+      <select class="field-input" id="wsProvider">
+        <option value="local">本地云盘目录（推荐，零成本）</option>
+        <option value="http">HTTP 端点（对象存储 / 自建服务）</option>
+        <option value="off">关闭同步</option>
+      </select>
+
+      <div id="wsLocalBox">
+        <label class="field-label">同步目录（指向 OneDrive / 坚果云等被云盘同步的文件夹）</label>
+        <input class="field-input" id="wsDir" placeholder="留空则用 ~/.eda-agent/workspace/synced" autocomplete="off">
+      </div>
+
+      <div id="wsHttpBox" hidden>
+        <label class="field-label">端点基地址</label>
+        <input class="field-input" id="wsBaseUrl" placeholder="https://box.example.com/eda" autocomplete="off">
+        <label class="field-label">Bearer Token</label>
+        <input class="field-input" id="wsToken" type="password" placeholder="可留空" autocomplete="off">
+      </div>
+
+      <label class="check-row" style="margin-top:10px">
+        <input type="checkbox" id="wsAutoPush"><span>每次生成成功后自动推一份</span>
+      </label>
+
+      <div class="ws-actions">
+        <button class="btn-primary" id="wsSave">保存同步设置</button>
+        <button class="btn-outline" id="wsPush">↑ 推送全部</button>
+        <button class="btn-outline" id="wsPull">↓ 拉取</button>
+      </div>
+
+      <div class="ws-status" id="wsStatus">读取状态中…</div>
+
+      <h3 class="ws-h3">当前设计</h3>
+      <div class="ws-actions">
+        <button class="btn-outline" id="wsExport">⤓ 导出 .edaproj</button>
+        <button class="btn-outline" id="wsShare">🔗 生成分享页</button>
+        <button class="btn-outline" id="wsImportBtn">⤒ 导入项目包</button>
+        <input type="file" id="wsImportFile" accept=".edaproj" hidden>
+      </div>
+
+      <h3 class="ws-h3">分享记录</h3>
+      <div class="ws-list" id="wsShares"><div class="empty-drawer">暂无</div></div>
     </div>
   </aside>
 

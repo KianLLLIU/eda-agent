@@ -19,6 +19,8 @@
 """
 from __future__ import annotations
 
+import json
+import os
 import re
 from collections import Counter
 
@@ -33,6 +35,25 @@ GRADE_TABLE = [(90, "S", "优秀"), (80, "A", "良好"), (70, "B", "合格"),
 
 def _norm(s) -> str:
     return re.sub(r"[^A-Z0-9]", "", str(s or "").upper())
+
+
+def default_weights() -> dict:
+    """默认权重；仅在显式开启校准开关时读取 calibration_weights.json。"""
+    w = dict(WEIGHTS)
+    if os.environ.get("EDA_AGENT_SCORE_CALIBRATED") != "1":
+        return w
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        "calibration_weights.json")
+    try:
+        if os.path.isfile(path):
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+            for k in w:
+                if k in data:
+                    w[k] = float(data[k])
+    except Exception:  # noqa: BLE001
+        pass
+    return w
 
 
 def _grade(total: float) -> tuple[str, str]:
@@ -282,7 +303,8 @@ def _score_function(design: dict, requirement: str, base: dict,
 
 
 def evaluate(design: dict, requirement: str = "", selfcheck: dict | None = None,
-             explain_md: str = "", expect_chips=None, expect_features=None) -> dict:
+             explain_md: str = "", expect_chips=None, expect_features=None,
+             weights: dict | None = None) -> dict:
     """对一次设计成品做三维评分，返回完整可解释结果。
 
     Args:
@@ -301,7 +323,21 @@ def evaluate(design: dict, requirement: str = "", selfcheck: dict | None = None,
     wir = _score_wiring(selfcheck or {})
     fun = _score_function(design, requirement, base, explain_md)
 
-    total = round(sel["score"] + wir["score"] + fun["score"], 1)
+    # 权重可校准：默认 35/35/30；传入自定义权重时归一化到 100。
+    w = default_weights()
+    if weights:
+        for k in ("selection", "wiring", "function"):
+            if k in weights:
+                try:
+                    w[k] = max(0.0, float(weights[k]))
+                except (TypeError, ValueError):
+                    pass
+    wsum = sum(w.values()) or 100.0
+    w = {k: round(v * 100.0 / wsum, 2) for k, v in w.items()}
+    total = round(
+        sel["score"] / sel["max"] * w["selection"]
+        + wir["score"] / wir["max"] * w["wiring"]
+        + fun["score"] / fun["max"] * w["function"], 1)
     letter, label = _grade(total)
     all_deductions = (
         ["【元件】" + d for d in sel["deductions"]]
@@ -322,6 +358,7 @@ def evaluate(design: dict, requirement: str = "", selfcheck: dict | None = None,
         "deductions": all_deductions,
         "summary": summary,
         "mode": "explicit" if (expect_chips is not None or expect_features is not None) else "auto",
+        "weights": w,
     }
 
 

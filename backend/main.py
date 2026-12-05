@@ -22,18 +22,20 @@ import glob
 import json
 import os
 import platform
+import re
 import subprocess
 import time
 import uuid
 import zipfile
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse,
+                               PlainTextResponse, StreamingResponse)
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import config, kicad_detect, offline_library
+from . import config, kicad_detect, offline_library, workspace as ws
 from .agent import (
     generate_design_json,
     apply_revision,
@@ -52,6 +54,7 @@ from .kicad_gen.render_svg import build_svg
 from .kicad_gen.bom import bom_markdown, netlist_markdown
 from .reports import work_report, operation_guide, hardware_requirements, explain_design
 from .reports.scoring import evaluate as evaluate_design, to_markdown as score_markdown
+from .jobs import job_manager, TERMINAL as JOB_TERMINAL
 
 app = FastAPI(
     title="EDA Agent",
@@ -90,6 +93,20 @@ class ScoreRequest(BaseModel):
     selfcheck: dict | None = Field(None, description="自检结果（连线维度依据）")
     expect_chips: list[str] | None = Field(None, description="显式期望型号（可选）")
     expect_features: list[str] | None = Field(None, description="显式期望功能（可选）")
+
+
+class JobSubmitRequest(BaseModel):
+    """v3.1 异步设计任务：提交后立即返回 job_id，不阻塞 HTTP 连接。"""
+    requirement: str = Field(..., description="自然语言电路需求")
+    use_llm: bool | None = Field(None, description="是否强制使用 LLM；None 表示自动")
+    difficulty: str = Field("intermediate", description="难度：beginner/intermediate/advanced")
+    style: str = Field("classic", description="电路板风格：classic/minimal/retro")
+    session_id: str | None = Field(None, description="续接到已有会话；空则用当前会话")
+    project_name: str | None = Field(None, description="工程名（可选）")
+    force_new: bool = Field(False, description="强制新建会话")
+    expect_chips: list[str] | None = Field(None, description="期望出现的型号清单（可选，评测用）")
+    expect_features: list[str] | None = Field(None, description="期望实现的功能清单（可选，评测用）")
+    idempotency_key: str | None = Field(None, description="幂等键；空则由需求内容自动生成")
 
 
 class RevisionRequest(BaseModel):
@@ -184,6 +201,22 @@ def _slugify(s):
     # KiCad 工程文件名建议使用 ASCII，避免跨平台兼容问题
     s = re.sub(r"[^A-Za-z0-9_-]+", "_", str(s)).strip("_")
     return s[:40] or "circuit"
+
+
+def _owner(request: "Request | None") -> str:
+    """多用户骨架：用 X-EDA-User 头区分使用者，缺省走本机用户。
+
+    这只是**分账**，不是鉴权 —— 谁都能改这个头。要真多用户请换成登录态 + 数据库。
+    """
+    raw = ""
+    try:
+        if request is not None:
+            raw = request.headers.get("x-eda-user") or ""
+    except Exception:  # noqa: BLE001
+        raw = ""
+    raw = raw or os.environ.get("EDA_AGENT_DEFAULT_USER", "") or "local"
+    raw = re.sub(r"[^A-Za-z0-9_\-.\u4e00-\u9fa5]", "", str(raw))[:24]
+    return raw or "local"
 
 
 def _status_dict():
@@ -491,6 +524,67 @@ def score_design(req: ScoreRequest):
     return {"ok": True, "evaluation": ev, "evaluation_md": score_markdown(ev)}
 
 
+# ---------------------------------------------------------------------------
+# v3.1 异步任务队列：长耗时设计不再占用 HTTP 连接
+# ---------------------------------------------------------------------------
+@app.post("/api/jobs/submit")
+def job_submit(req: JobSubmitRequest, request: Request):
+    """提交异步设计任务；重复需求在幂等窗口内返回同一任务。"""
+    payload = req.model_dump(exclude={"idempotency_key"})
+    payload["owner"] = _owner(request)
+    job, hit = job_manager.submit(payload, idempotency_key=req.idempotency_key)
+    return {"ok": True, "job_id": job.id, "idempotent_hit": hit, "job": job.summary()}
+
+
+@app.get("/api/jobs")
+def job_list(limit: int = 20):
+    """查看最近任务与队列状态。"""
+    return {"ok": True, "jobs": job_manager.list(limit), "stats": job_manager.stats()}
+
+
+@app.get("/api/jobs/{job_id}")
+def job_get(job_id: str):
+    """查询任务进度；succeeded 时附带完整结果。"""
+    job = job_manager.get(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="任务不存在")
+    data = job.summary()
+    if job.status == "succeeded":
+        data["result"] = job.result
+    return {"ok": True, "job": data}
+
+
+@app.get("/api/jobs/{job_id}/stream")
+def job_stream(job_id: str):
+    """SSE 进度流：每 0.6s 推送一次状态，终态自动结束。"""
+    def gen():
+        deadline = time.time() + 900
+        while time.time() < deadline:
+            job = job_manager.get(job_id)
+            if not job:
+                yield "data: " + json.dumps({"error": "任务不存在"}, ensure_ascii=False) + "\n\n"
+                return
+            yield "data: " + json.dumps(job.summary(), ensure_ascii=False) + "\n\n"
+            if job.status in JOB_TERMINAL:
+                return
+            time.sleep(0.6)
+
+    return StreamingResponse(gen(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@app.post("/api/jobs/{job_id}/cancel")
+def job_cancel(job_id: str):
+    """协作式取消：running 任务在下一阶段检查点退出。"""
+    ok = job_manager.cancel(job_id)
+    return {"ok": ok, "job": job_manager.get(job_id).summary() if job_manager.get(job_id) else None}
+
+
+@app.delete("/api/jobs/{job_id}")
+def job_delete(job_id: str):
+    return {"ok": job_manager.delete(job_id)}
+
+
 @app.post("/api/revision")
 def revision(req: RevisionRequest):
     """对话式实时修改（LLM 优先，离线规则兜底）"""
@@ -593,17 +687,28 @@ def capabilities():
 
 
 @app.post("/api/chat")
-def chat(req: ChatRequest):
+def chat_route(req: ChatRequest, request: Request):
+    """统一对话入口（HTTP 包装）：取 X-EDA-User 后交给 handle_chat。"""
+    return handle_chat(req, owner=_owner(request))
+
+
+def handle_chat(req: ChatRequest, owner: str = "local"):
     """统一对话入口：意图识别 → 路由 → 生成/修改/解释/帮助 → 助手回复 + 结果
 
     前端只需调这一个接口，大幅简化交互逻辑，并天然拥有上下文记忆。
+    异步任务线程也要走这里（不能直接调 HTTP 路由函数），所以拆成独立函数。
     """
-    # 1. 会话
+    # 1. 会话（v3.1：按 X-EDA-User 分账，避免多人共用一台机器时串会话）
+    owner = owner or "local"
     conv = STORE.get(req.session_id) if req.session_id else None
+    if conv is not None and (conv.owner or "local") != owner:
+        conv = None
     if conv is None:
         conv = STORE.current()
+        if (conv.owner or "local") != owner:
+            conv = STORE.create(owner=owner)
     if req.force_new:
-        conv = STORE.create()
+        conv = STORE.create(owner=owner)
 
     message = (req.message or "").strip()
     if not message:
@@ -732,6 +837,13 @@ def chat(req: ChatRequest):
         result["version"] = snap
         result["iteration"] = conv.iteration
 
+        # v3.1：自动云同步（只在设置里打开 auto_push 时才推，失败绝不打断生成）
+        try:
+            if ws.get_settings().get("auto_push"):
+                result["synced"] = ws.sync_push([conv], owner=owner)
+        except Exception as e:  # noqa: BLE001
+            result["synced"] = {"ok": False, "error": str(e)[:80]}
+
         # v2.5：任务特征归档到离线库（失败不影响生成结果）
         try:
             lib_meta = offline_library.archive(
@@ -795,6 +907,40 @@ def knowledge_search(req: dict):
     hits = kb.search(q, top_n=int((req or {}).get("top_n", 3)))
     return {"query": q, "hits": hits,
             "answer": kb.format_answer(q, hits) if q else ""}
+
+
+@app.get("/api/devices")
+def device_search(q: str = "", limit: int = 20):
+    """v3.1 结构化器件库检索：按型号/类别/别名/标签模糊匹配。"""
+    from . import knowledge_db as kdb
+    return {"ok": True, "stats": kdb.stats(), "devices": kdb.search_devices(q, limit)}
+
+
+@app.post("/api/knowledge/semantic")
+def knowledge_semantic(req: dict):
+    """语义召回：把自然语言说法映射到已登记的功能条目。"""
+    from . import knowledge_db as kdb
+    q = str((req or {}).get("query", "")).strip()
+    top_k = int((req or {}).get("top_k", 5))
+    return {"query": q, "hits": kdb.semantic_features(q, top_k=top_k)}
+
+
+@app.get("/api/knowledge/pending")
+def knowledge_pending(limit: int = 50):
+    """人工确认队列：低置信度语义映射等待审核。"""
+    from . import knowledge_db as kdb
+    return {"ok": True, "pending": kdb.pending_suggestions(limit)}
+
+
+@app.post("/api/knowledge/review")
+def knowledge_review(req: dict):
+    from . import knowledge_db as kdb
+    try:
+        sid = int((req or {}).get("id"))
+        accept = bool((req or {}).get("accept"))
+    except Exception:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail="需要 id 与 accept")
+    return kdb.review_suggestion(sid, accept)
 
 
 @app.post("/api/template")
@@ -937,14 +1083,18 @@ def version_rollback(req: VersionRequest):
 
 
 @app.get("/api/history")
-def history():
-    return {"sessions": STORE.list(), "current_id": STORE._current_id}
+def history(request: Request):
+    owner = _owner(request)
+    cur = STORE.get(STORE._current_id) if STORE._current_id else None
+    return {"sessions": STORE.list(owner=owner),
+            "current_id": STORE._current_id if (cur and (cur.owner or "local") == owner) else None,
+            "owner": owner}
 
 
 @app.post("/api/session/new")
-def session_new():
+def session_new(request: Request):
     """新建会话（前端「新建」按钮），返回空会话与动态欢迎语"""
-    conv = STORE.create()
+    conv = STORE.create(owner=_owner(request))
     return {
         "session": conv.brief(),
         "session_id": conv.id,
@@ -1161,6 +1311,144 @@ def app_info():
         "data_dir": config.USER_DATA_DIR,
         "output_dir": config.OUTPUT_DIR,
     }
+
+
+# ---------------------------------------------------------------------------
+# 六、v3.1 工作空间：项目包 / 分享 / 云同步 / 多用户骨架
+# ---------------------------------------------------------------------------
+class WorkspaceExportRequest(BaseModel):
+    session_id: str | None = Field(None, description="要导出的会话；空则用当前会话")
+
+
+class WorkspaceImportRequest(BaseModel):
+    path: str | None = Field(None, description="本机 .edaproj 路径")
+    base64: str | None = Field(None, description="项目包内容的 base64（网页上传用）")
+    name: str = Field("", description="文件名，仅用于回显")
+
+
+class WorkspaceSyncRequest(BaseModel):
+    action: str = Field("push", description="push=推送 / pull=拉取")
+    session_ids: list[str] | None = Field(None, description="只推这些会话；空则推全部有设计的会话")
+
+
+class ShareRequest(BaseModel):
+    session_id: str | None = Field(None, description="要分享的会话；空则用当前会话")
+
+
+@app.get("/api/workspace/status")
+def workspace_status(request: Request):
+    """同步配置与当前可用性；前端「工作台」面板用它渲染状态。"""
+    st = ws.sync_status()
+    st["owner"] = _owner(request)
+    st["shares"] = len(ws.list_shares())
+    return st
+
+
+@app.post("/api/workspace/settings")
+def workspace_settings(data: dict):
+    """保存同步设置（provider / dir / base_url / token / auto_push / owner）。"""
+    saved = ws.save_settings(data or {})
+    return {"ok": True, "settings": saved, "status": ws.sync_status()}
+
+
+@app.post("/api/workspace/export")
+def workspace_export(req: WorkspaceExportRequest, request: Request):
+    """把会话导出成 .edaproj 项目包（zip：设计 + BOM + 评分 + 离线分享页）。"""
+    owner = _owner(request)
+    conv = STORE.get(req.session_id) if req.session_id else STORE.current()
+    if conv is None or (conv.owner or "local") != owner:
+        raise HTTPException(status_code=404, detail="会话不存在")
+    if not conv.design:
+        raise HTTPException(status_code=400, detail="该会话还没有设计，先生成一版再导出")
+    return ws.export_bundle(conv, owner=owner)
+
+
+@app.get("/api/workspace/download")
+def workspace_download(name: str):
+    """下载本机导出的 .edaproj 项目包。"""
+    p = ws.bundle_path(name)
+    if not p:
+        raise HTTPException(status_code=404, detail="项目包不存在")
+    return FileResponse(p, filename=os.path.basename(p),
+                        media_type="application/octet-stream")
+
+
+@app.post("/api/workspace/import")
+def workspace_import(req: WorkspaceImportRequest, request: Request):
+    """导入项目包：本机路径或 base64 内容二选一。导入后可直接继续对话修改。"""
+    import base64 as _b64
+
+    owner = _owner(request)
+    raw: bytes | None = None
+    if req.base64:
+        try:
+            raw = _b64.b64decode(req.base64)
+        except Exception as e:  # noqa: BLE001
+            raise HTTPException(status_code=400, detail="base64 解码失败: %s" % e) from e
+    elif req.path:
+        p = str(req.path).strip()
+        if not os.path.isfile(p):
+            raise HTTPException(status_code=400, detail="文件不存在：%s" % p)
+        if not p.lower().endswith(ws.BUNDLE_EXT):
+            raise HTTPException(status_code=400, detail="只支持 %s 项目包" % ws.BUNDLE_EXT)
+        with open(p, "rb") as f:
+            raw = f.read()
+    if not raw:
+        raise HTTPException(status_code=400, detail="请提供 path 或 base64")
+    try:
+        info = ws.import_bundle(raw, owner=owner)
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail="导入失败: %s" % e) from e
+    STORE.commit()
+    return info
+
+
+@app.post("/api/workspace/sync")
+def workspace_sync(req: WorkspaceSyncRequest, request: Request):
+    """一键同步：push 把本机项目推到同步目录/端点，pull 把别处的拉回来。"""
+    owner = _owner(request)
+    action = (req.action or "push").lower()
+    sessions = None
+    if action == "push":
+        if req.session_ids:
+            sessions = [STORE.get(sid) for sid in req.session_ids]
+        else:
+            ids = [s["id"] for s in STORE.list(owner=owner) if s.get("has_design")]
+            sessions = [STORE.get(sid) for sid in ids[:20]]
+        return ws.sync_push([c for c in (sessions or []) if c], owner=owner)
+    if action == "pull":
+        return ws.sync_pull(owner=owner)
+    raise HTTPException(status_code=400, detail="action 只支持 push / pull")
+
+
+@app.get("/api/workspace/shares")
+def workspace_shares():
+    return {"shares": ws.list_shares()}
+
+
+@app.post("/api/share")
+def share_create(req: ShareRequest, request: Request):
+    """生成只读分享页（单文件 HTML，离线双击可看），返回本机 URL。"""
+    owner = _owner(request)
+    conv = STORE.get(req.session_id) if req.session_id else STORE.current()
+    if conv is None or (conv.owner or "local") != owner:
+        raise HTTPException(status_code=404, detail="会话不存在")
+    if not conv.design:
+        raise HTTPException(status_code=400, detail="该会话还没有设计")
+    info = ws.create_share(conv, owner=owner)
+    base = str(request.base_url).rstrip("/")
+    info["absolute_url"] = base + info["url"]
+    return info
+
+
+@app.get("/share/{sid}", response_class=HTMLResponse)
+def share_page(sid: str):
+    """分享页（只读快照）。"""
+    p = ws.get_share(sid)
+    if not p:
+        raise HTTPException(status_code=404, detail="分享页不存在或已过期")
+    with open(p, "r", encoding="utf-8") as f:
+        return HTMLResponse(f.read())
 
 
 # ---------------------------------------------------------------------------

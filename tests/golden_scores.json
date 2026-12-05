@@ -1,0 +1,36 @@
+{
+  "note": "评分校准黄金集（初始基线）。human_score 由项目作者按模板完成度预填，后续应由独立工程师盲评替换。",
+  "entries": [
+    {"id": "ldo_3v3", "template_id": "ldo_3v3", "requirement": "5V 转 3.3V LDO 稳压，输入输出滤波", "human_score": 92},
+    {"id": "buck_lm2596", "template_id": "buck_lm2596", "requirement": "LM2596 5V 2A 降压电源", "human_score": 88},
+    {"id": "tp4056_charger", "template_id": "tp4056_charger", "requirement": "TP4056 锂电池充电板，带指示", "human_score": 90},
+    {"id": "led_flash_555", "template_id": "led_flash_555", "requirement": "NE555 无稳态多谐振荡闪灯", "human_score": 86},
+    {"id": "ds18b20_sensor", "template_id": "ds18b20_sensor", "requirement": "DS18B20 数字测温板，单总线", "human_score": 91},
+    {"id": "relay_driver", "template_id": "relay_driver", "requirement": "继电器驱动板，带续流保护", "human_score": 87},
+    {"id": "max485_rs485", "template_id": "max485_rs485", "requirement": "MAX485 RS485 通信接口，带终端电阻", "human_score": 85},
+    {"id": "i2c_oled", "template_id": "i2c_oled", "requirement": "I2C OLED 显示接口板", "human_score": 84},
+    {"id": "bad_missing_gnd", "requirement": "5V 供电测试板", "human_score": 45,
+     "design": {"title": "缺地测试板", "components": [
+       {"ref": "U1", "lib": "Device", "symbol": "R", "value": "10k", "footprint": "R_0805"},
+       {"ref": "J1", "lib": "Connector", "symbol": "Conn_01x02", "value": "5V", "footprint": "JST_XH"}
+     ], "nets": [{"name": "5V", "connections": [{"ref": "U1", "pin": "1"}, {"ref": "J1", "pin": "1"}]}]}},
+    {"id": "bad_duplicate_ref", "requirement": "LED 指示板", "human_score": 55,
+     "design": {"title": "重复位号测试板", "components": [
+       {"ref": "R1", "lib": "Device", "symbol": "R", "value": "1k", "footprint": "R_0805"},
+       {"ref": "R1", "lib": "Device", "symbol": "R", "value": "10k", "footprint": "R_0805"},
+       {"ref": "D1", "lib": "Device", "symbol": "LED", "value": "LED", "footprint": "LED_0805"}
+     ], "nets": [
+       {"name": "5V", "connections": [{"ref": "R1", "pin": "1"}]},
+       {"name": "GND", "connections": [{"ref": "D1", "pin": "2"}]}
+     ]}},
+    {"id": "bad_no_chip", "requirement": "接口转接板", "human_score": 60,
+     "design": {"title": "无主控测试板", "components": [
+       {"ref": "J1", "lib": "Connector", "symbol": "Conn_01x02", "value": "5V", "footprint": "JST_XH"},
+       {"ref": "J2", "lib": "Connector", "symbol": "Conn_01x02", "value": "OUT", "footprint": "JST_XH"}
+     ], "nets": [
+       {"name": "5V", "connections": [{"ref": "J1", "pin": "1"}]},
+       {"name": "GND", "connections": [{"ref": "J1", "pin": "2"}, {"ref": "J2", "pin": "2"}]},
+       {"name": "OUT", "connections": [{"ref": "J2", "pin": "1"}]}
+     ]}}
+  ]
+}

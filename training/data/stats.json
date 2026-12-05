@@ -1,0 +1,11 @@
+{
+  "cases": 132,
+  "samples": 447,
+  "train": 405,
+  "eval": 42,
+  "by_task": {
+    "extract_chips": 132,
+    "classify_features": 183,
+    "classify_intent": 132
+  }
+}

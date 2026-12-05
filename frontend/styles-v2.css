@@ -598,3 +598,86 @@ html[data-theme="dark"] .schematic-stage { background: #111714; }
   font-size: 10.5px; color: var(--text-faint, #9ca3af); margin: 4px 0 8px;
   font-family: var(--font-mono, monospace);
 }
+
+/* ---------- v3.1 工作台增强：对比 / 定位 / 异步 ---------- */
+.chat-actions-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+#btnAsync.active { background: var(--primary-soft); color: var(--primary); border-color: var(--primary); }
+
+.eval-detail li.ded-item { cursor: pointer; transition: color .15s var(--ease); }
+.eval-detail li.ded-item:hover { color: var(--primary); }
+
+.compare-panel {
+  margin: 10px 0 4px; padding: 12px 14px; border: 1px solid var(--border);
+  background: var(--surface-2); border-radius: 10px;
+}
+.compare-panel h4 {
+  margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--text);
+  display: flex; align-items: center; gap: 8px;
+}
+.compare-grid {
+  display: grid; grid-template-columns: 1.4fr .8fr .8fr .8fr;
+  gap: 5px 10px; font-size: 11.5px; align-items: center;
+}
+.compare-grid .ch { color: var(--text-faint); font-size: 10.5px; }
+.compare-grid .cv { color: var(--text-dim); font-family: var(--font-mono); }
+.delta-up { color: var(--primary); }
+.delta-down { color: var(--accent); }
+.delta-flat { color: var(--text-faint); }
+
+.locate-wrap { padding: 10px 12px 14px; }
+.locate-search {
+  width: 100%; box-sizing: border-box; padding: 8px 11px; margin-bottom: 10px;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--surface);
+  color: var(--text); font-size: 12px; outline: none;
+}
+.locate-search:focus { border-color: var(--primary); }
+.locate-list {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  gap: 8px; max-height: 420px; overflow: auto;
+}
+.locate-item {
+  text-align: left; border: 1px solid var(--border); background: var(--surface);
+  border-radius: 8px; padding: 8px 10px; cursor: pointer; color: var(--text);
+  transition: border-color .15s var(--ease), background .15s var(--ease);
+}
+.locate-item:hover { border-color: var(--primary); background: var(--primary-soft); }
+.locate-item b { display: block; font-size: 12px; margin-bottom: 2px; }
+.locate-item span { display: block; font-size: 11px; color: var(--text-dim); }
+.locate-item em {
+  display: block; margin-top: 3px; font-size: 10px; font-style: normal;
+  color: var(--text-faint); font-family: var(--font-mono);
+}
+
+.schematic-svg .comp.highlight .card { stroke: var(--accent); stroke-width: .9; }
+.schematic-svg .comp.highlight .label { fill: var(--accent); }
+
+/* ---------- v3.1 工作台：项目包 / 分享 / 同步 ---------- */
+.ws-row { display: flex; gap: 8px; align-items: center; }
+.ws-row .field-input { flex: 1; }
+.ws-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.ws-actions .btn-primary, .ws-actions .btn-outline { padding: 7px 13px; font-size: 12px; }
+.ws-status {
+  margin-top: 10px; padding: 9px 11px; border-radius: 9px; font-size: 11.5px;
+  line-height: 1.7; background: var(--surface-2, rgba(127,127,127,.08));
+  border: 1px solid var(--border); color: var(--text-dim); word-break: break-all;
+}
+.ws-status b { color: var(--text); font-weight: 600; }
+.ws-status .ok { color: var(--primary); }
+.ws-status .bad { color: var(--accent); }
+.ws-h3 {
+  margin: 20px 0 4px; font-size: 12px; font-weight: 600; color: var(--text-dim);
+  letter-spacing: .04em; text-transform: none;
+}
+.ws-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.ws-item {
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--surface);
+  font-size: 12px;
+}
+.ws-item .ws-item-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-item .ws-item-meta { color: var(--text-faint); font-size: 10.5px; font-family: var(--font-mono); }
+.ws-item a { color: var(--primary); font-size: 11.5px; text-decoration: none; }
+.ws-item a:hover { text-decoration: underline; }
+.check-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-dim); }
+.check-row input { accent-color: var(--primary); }
+#wsProvider { margin-bottom: 8px; }

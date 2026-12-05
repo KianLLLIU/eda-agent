@@ -83,6 +83,23 @@ def named_chips(requirement: str) -> list[dict]:
         matched = next((lib_id for lib_id, _ in entries if _norm(lib_id.split(":")[-1]) == key), "")
         found[key] = {"name": token, "lib_id": matched, "key": key}
 
+    # 3) v3.1 可选：本地小模型补充点名型号（默认关闭）。
+    #    只接受符号表里能找到 lib_id 的型号，且必须通过置信度阈值，
+    #    避免小模型幻觉把不存在的器件写进硬约束。
+    try:
+        from .local_model import local_router
+        for name in local_router.extract_chips(requirement):
+            key = _norm(name)
+            if not key or key in found:
+                continue
+            matched = next((lib_id for lib_id, _ in entries
+                            if _norm(lib_id.split(":")[-1]) == key), "")
+            if matched:
+                found[key] = {"name": name, "lib_id": matched, "key": key,
+                              "source": "local_model"}
+    except Exception:  # noqa: BLE001
+        pass
+
     # 去掉被更长型号包含的短型号（例如 STM32 → STM32F103C8T6）
     keys = sorted(found, key=len, reverse=True)
     kept = []

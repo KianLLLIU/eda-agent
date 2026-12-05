@@ -3,14 +3,29 @@ services:
     build:
       context: ..
       dockerfile: docker/Dockerfile
+      args:
+        # 设为 0 可构建不含 KiCad 的精简镜像（跳过 ERC/DRC）
+        INSTALL_KICAD: "1"
+        FREEROUTING_VERSION: "2.5.0"
+    image: eda-agent:3.1
+    container_name: eda-agent
     ports:
       - "8000:8000"
     environment:
+      EDA_AGENT_OUTPUT: /app/output
+      EDA_AGENT_DATA: /app/data
+      EDA_AGENT_JOB_WORKERS: "2"
       # 可选：配置 LLM（不配则走离线模板）
       # - EDA_AGENT_API_KEY=your_key_here
       # - EDA_AGENT_BASE_URL=https://api.deepseek.com/v1
       # - EDA_AGENT_MODEL=deepseek-chat
-      - EDA_AGENT_OUTPUT=/app/output
     volumes:
       - ./output:/app/output
+      - ./data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3).status == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     restart: unless-stopped

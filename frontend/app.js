@@ -14,6 +14,9 @@
     forceOffline: false,
     design: null,
     result: null,
+    prevResult: null,
+    asyncMode: false,
+    compareOpen: false,
     sessionId: null,
     generating: false,
     capabilities: null,
@@ -50,9 +53,15 @@
 
   async function api(path, opts) {
     opts = opts || {};
+    var hdrs = { 'Content-Type': 'application/json' };
+    // v3.1：多用户分账（只分账不鉴权），让后端按使用者隔离会话
+    try {
+      var uu = localStorage.getItem('eda_user');
+      if (uu) hdrs['X-EDA-User'] = uu;
+    } catch (e) { /* 隐私模式忽略 */ }
     var init = {
       method: opts.method || 'GET',
-      headers: { 'Content-Type': 'application/json' }
+      headers: hdrs
     };
     if (opts.body !== undefined) init.body = JSON.stringify(opts.body);
     var r;
@@ -288,7 +297,112 @@
     $$('.panel').forEach(function (p) { p.classList.toggle('active', p.id === 'panel-' + name); });
   }
 
+  function jumpTabFor(text) {
+    if (text.indexOf('【元件】') === 0) return 'bom';
+    if (text.indexOf('【连线】') === 0) return 'selfcheck';
+    if (text.indexOf('【功能】') === 0) return 'explain';
+    return 'bom';
+  }
+
+  function locateRef(ref) {
+    if (!ref) return;
+    var target = $$('#stageSvg .comp').filter(function (g) {
+      return g.getAttribute('data-ref') === ref;
+    })[0];
+    if (!target) { toast('原理图里没有找到 ' + ref, true); return; }
+    $$('#stageSvg .comp.highlight').forEach(function (g) { g.classList.remove('highlight'); });
+    target.classList.add('highlight');
+    try { target.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' }); } catch (e) { /* ignore */ }
+    setStageBadge('已定位 ' + ref);
+    setTimeout(function () { target.classList.remove('highlight'); }, 2600);
+  }
+
+  function renderLocatePanel(design) {
+    var el = $('#panel-locate');
+    if (!el) return;
+    var comps = (design && design.components) || [];
+    if (!comps.length) { el.innerHTML = '<div class="md"><p>当前设计没有元件。</p></div>'; return; }
+    el.innerHTML = '<div class="locate-wrap">'
+      + '<input class="locate-search" id="locateSearch" placeholder="搜索位号 / 型号 / 封装，点结果在原理图定位…">'
+      + '<div class="locate-list" id="locateList">'
+      + comps.map(function (c) {
+          return '<button class="locate-item" data-ref="' + esc(c.ref || '') + '">'
+            + '<b>' + esc(c.ref || '?') + '</b>'
+            + '<span>' + esc(c.value || '(无值)') + '</span>'
+            + '<em>' + esc((c.symbol || '') + (c.footprint ? ' · ' + c.footprint : '')) + '</em>'
+            + '</button>';
+        }).join('')
+      + '</div></div>';
+    var list = $('#locateList');
+    if (list) {
+      list.onclick = function (e) {
+        var btn = e.target.closest ? e.target.closest('.locate-item') : null;
+        if (btn) locateRef(btn.getAttribute('data-ref'));
+      };
+    }
+    var search = $('#locateSearch');
+    if (search) {
+      search.oninput = function () {
+        var q = this.value.trim().toLowerCase();
+        $$('#locateList .locate-item').forEach(function (it) {
+          it.style.display = (!q || it.textContent.toLowerCase().indexOf(q) >= 0) ? '' : 'none';
+        });
+      };
+    }
+  }
+
+  function deltaHtml(cur, prev) {
+    var d = cur - prev;
+    var cls = d > 0.05 ? 'delta-up' : d < -0.05 ? 'delta-down' : 'delta-flat';
+    var sign = d > 0.05 ? '+' : '';
+    return '<span class="' + cls + '">' + sign + d.toFixed(1) + '</span>';
+  }
+
+  function renderComparePanel(forceOpen) {
+    var el = $('#comparePanel');
+    if (!el) return;
+    var cur = state.result, prev = state.prevResult;
+    if (!cur || !prev) {
+      el.hidden = true;
+      state.compareOpen = false;
+      var ob = $('#btnCompare');
+      if (ob) ob.classList.remove('active');
+      if (forceOpen) toast('还没有上一版设计，先修改一次再对比');
+      return;
+    }
+    var ce = cur.evaluation || {}, pe = prev.evaluation || {};
+    var cc = (cur.design && cur.design.components) || [];
+    var pc = (prev.design && prev.design.components) || [];
+    var cn = (cur.design && cur.design.nets) || [];
+    var pn = (prev.design && prev.design.nets) || [];
+    var dims = [['selection', '元件选取'], ['wiring', '连线正确'], ['function', '功能实现']];
+    var ct = typeof ce.total === 'number' ? ce.total : 0;
+    var pt = typeof pe.total === 'number' ? pe.total : 0;
+    var rows = '<div class="ch">指标</div><div class="ch">上一版</div><div class="ch">当前</div><div class="ch">变化</div>';
+    rows += '<div>总分</div><div class="cv">' + pt.toFixed(1) + '</div><div class="cv">'
+      + ct.toFixed(1) + '</div><div>' + deltaHtml(ct, pt) + '</div>';
+    dims.forEach(function (d) {
+      var cv = ((ce.dimensions || {})[d[0]] || {}).score || 0;
+      var pv = ((pe.dimensions || {})[d[0]] || {}).score || 0;
+      rows += '<div>' + d[1] + '</div><div class="cv">' + pv.toFixed(1)
+        + '</div><div class="cv">' + cv.toFixed(1) + '</div><div>'
+        + deltaHtml(cv, pv) + '</div>';
+    });
+    rows += '<div>元件数</div><div class="cv">' + pc.length + '</div><div class="cv">'
+      + cc.length + '</div><div>' + deltaHtml(cc.length, pc.length) + '</div>';
+    rows += '<div>网络数</div><div class="cv">' + pn.length + '</div><div class="cv">'
+      + cn.length + '</div><div>' + deltaHtml(cn.length, pn.length) + '</div>';
+    el.innerHTML = '<h4>⇄ 方案对比 · ' + esc((prev.design && prev.design.title) || '上一版')
+      + ' → ' + esc((cur.design && cur.design.title) || '当前') + '</h4>'
+      + '<div class="compare-grid">' + rows + '</div>';
+    el.hidden = forceOpen ? false : !state.compareOpen;
+    if (forceOpen) state.compareOpen = true;
+    var cb = $('#btnCompare');
+    if (cb) cb.classList.toggle('active', !el.hidden);
+  }
+
   function renderResult(data) {
+    if (state.result && state.result !== data) state.prevResult = state.result;
     state.design = data.design;
     state.result = data;
 
@@ -366,7 +480,10 @@
         }).join('');
         var ded = ev.deductions || [];
         $('#evalDetail').innerHTML = (ded.length
-          ? '<ul>' + ded.map(function (x) { return '<li>' + escapeHtml(x) + '</li>'; }).join('') + '</ul>'
+          ? '<ul>' + ded.map(function (x) {
+              return '<li class="ded-item" data-jump="' + jumpTabFor(x) + '" title="点击查看对应维度">'
+                + escapeHtml(x) + '</li>';
+            }).join('') + '</ul>'
           : '<ul><li>无扣分项，三项均达标。</li></ul>')
           + '<p class="eval-basis">评分模式：' + (ev.mode === 'explicit' ? '显式期望对标' : '需求自动抽取')
           + ' · 静态规则评价，不替代 SI/PI 仿真</p>';
@@ -380,6 +497,8 @@
       var el = $('#panel-' + k);
       if (el) el.innerHTML = '<div class="md">' + renderMd(data[k + '_md']) + '</div>';
     });
+    renderLocatePanel(data.design);
+    renderComparePanel(false);
     try { $('#jsonEditor').value = JSON.stringify(data.design, null, 2); } catch (e) { /* ignore */ }
     $('#btnDownload').href = '/api/download?path=' + encodeURIComponent(data.download_zip);
 
@@ -465,6 +584,59 @@
       $$('.step').forEach(function (s, i) { if (s.classList.contains('active') || s.classList.contains('done')) cur = i + 1; });
       if (cur < 5) setStep(cur + 1);
     }, 600);
+
+    // v3.1：异步模式只用于「新建设计」；已有设计走同步对话以保留上下文
+    if (state.asyncMode && !state.design) {
+      try {
+        var sub = await api('/api/jobs/submit', {
+          method: 'POST',
+          body: {
+            requirement: text,
+            difficulty: state.difficulty,
+            style: state.style,
+            session_id: state.sessionId || null,
+            project_name: state.projectName || null
+          }
+        });
+        var jid = sub.job_id;
+        var job = null, jr = null;
+        while (true) {
+          jr = await api('/api/jobs/' + encodeURIComponent(jid));
+          job = jr.job || jr;
+          var pct = job.progress || 0;
+          $('#hintText').textContent = '后台任务 ' + pct + '% · ' + (job.message || '执行中');
+          setStageBadge((job.message || '后台生成中') + ' ' + pct + '%');
+          if (job.status === 'succeeded' || job.status === 'failed' || job.status === 'cancelled') break;
+          await new Promise(function (r) { setTimeout(r, 1500); });
+        }
+        clearInterval(stepTimer); removeTyping();
+        if (job.status !== 'succeeded') throw new Error(job.error || '后台任务未完成');
+        // 兼容两种结果形态：走对话层时是 chat 响应，直连时是结果包
+        var pack = job.result || {};
+        var rdata = pack.result || pack;
+        if (pack.session_id) state.sessionId = pack.session_id;
+        allStepsDone();
+        renderResult(rdata);
+        if (pack.analysis && pack.analysis.requirement) renderRequirement(pack.analysis.requirement);
+        var av = $('#btnVersion');
+        if (av) { av.hidden = false; av.textContent = 'v' + (rdata.iteration || 1) + ' 历史'; }
+        addMessage('assistant', '后台任务完成：'
+          + ((rdata.design && rdata.design.title) || '设计已生成')
+          + '（' + (rdata.mode || 'offline') + '，可在右侧继续修改）');
+        $('#hintText').textContent = '可继续输入修改指令';
+        toast('后台任务完成');
+      } catch (err) {
+        clearInterval(stepTimer); removeTyping(); resetSteps();
+        addMessage('assistant', '后台任务失败：' + err.message);
+        $('#hintText').textContent = '请重试，或切回同步模式';
+        toast('后台任务失败：' + err.message, true);
+      } finally {
+        state.generating = false;
+        $('#sendBtn').disabled = false;
+        $('#chatInput').focus();
+      }
+      return;
+    }
 
     var body = {
       message: text,
@@ -570,6 +742,7 @@
     if (id === 'modelDrawer') loadModelConfig();
     if (id === 'libraryDrawer') loadLibrary(false);
     if (id === 'versionDrawer') loadVersions();
+    if (id === 'workspaceDrawer') loadWorkspace();
   }
   function closeDrawers() {
     $('#overlay').hidden = true;
@@ -989,6 +1162,166 @@
       toast('已从库调出并生成');
     } catch (e) { toast('调用失败：' + e.message, true); }
     finally { state.generating = false; $('#sendBtn').disabled = false; }
+  }
+
+  /* ---------- 工作台：项目包 / 分享 / 同步 ---------- */
+  function wsUser() {
+    try { return localStorage.getItem('eda_user') || ''; } catch (e) { return ''; }
+  }
+
+  function wsStatusHtml(st) {
+    var bits = [];
+    bits.push('使用者：<b>' + esc(st.owner || 'local') + '</b>');
+    bits.push('同步方式：<b>' + esc(st.provider || 'local') + '</b>');
+    if (st.provider === 'local') {
+      bits.push('目录：<b>' + esc(st.dir || '') + '</b>');
+      bits.push('已有项目包：<b>' + (st.bundles || 0) + '</b> 个');
+    } else if (st.provider === 'http') {
+      bits.push('端点：<b>' + esc(st.base_url || '（未配置）') + '</b>');
+      bits.push(st.reachable ? '<span class="ok">端点可达</span>' : '<span class="bad">端点不可达</span>');
+    }
+    bits.push('分享记录：<b>' + (st.shares || 0) + '</b> 条');
+    if (st.error) bits.push('<span class="bad">' + esc(st.error) + '</span>');
+    return bits.join(' · ');
+  }
+
+  function renderShares(items) {
+    var el = $('#wsShares');
+    if (!el) return;
+    if (!items || !items.length) { el.innerHTML = '<div class="empty-drawer">暂无</div>'; return; }
+    el.innerHTML = '';
+    items.forEach(function (s) {
+      var row = document.createElement('div');
+      row.className = 'ws-item';
+      row.innerHTML = '<span class="ws-item-title">' + esc(s.title || s.id) + '</span>'
+        + '<span class="ws-item-meta">' + (Math.round((s.bytes || 0) / 102.4) / 10) + ' KB</span>';
+      var a = document.createElement('a');
+      a.href = '/share/' + s.id; a.target = '_blank'; a.textContent = '打开 ↗';
+      row.appendChild(a);
+      el.appendChild(row);
+    });
+  }
+
+  async function loadWorkspace() {
+    var u = $('#wsUser');
+    if (u && !u.value) u.value = wsUser();
+    try {
+      var st = await api('/api/workspace/status');
+      var s = st.settings || {};
+      $('#wsProvider').value = st.provider || 'local';
+      $('#wsDir').value = s.dir || '';
+      $('#wsBaseUrl').value = s.base_url || '';
+      $('#wsToken').value = s.token || '';
+      $('#wsAutoPush').checked = !!s.auto_push;
+      wsToggleProviderBox();
+      var el = $('#wsStatus');
+      if (el) el.innerHTML = wsStatusHtml(st);
+      var sh = await api('/api/workspace/shares');
+      renderShares(sh.shares);
+    } catch (e) {
+      var el2 = $('#wsStatus');
+      if (el2) el2.innerHTML = '<span class="bad">读取失败：' + esc(e.message) + '</span>';
+    }
+  }
+
+  function wsToggleProviderBox() {
+    var p = $('#wsProvider').value;
+    var lb = $('#wsLocalBox'), hb = $('#wsHttpBox');
+    if (lb) lb.hidden = p !== 'local';
+    if (hb) hb.hidden = p !== 'http';
+  }
+
+  async function wsSaveSettings() {
+    var body = {
+      provider: $('#wsProvider').value,
+      dir: $('#wsDir').value.trim(),
+      base_url: $('#wsBaseUrl').value.trim(),
+      token: $('#wsToken').value.trim(),
+      auto_push: $('#wsAutoPush').checked
+    };
+    try {
+      var d = await api('/api/workspace/settings', { method: 'POST', body: body });
+      var el = $('#wsStatus');
+      if (el) el.innerHTML = wsStatusHtml(d.status);
+      toast('同步设置已保存');
+    } catch (e) { toast('保存失败：' + e.message, true); }
+  }
+
+  async function wsSync(action) {
+    var el = $('#wsStatus');
+    if (el) el.innerHTML = action === 'push' ? '正在推送…' : '正在拉取…';
+    try {
+      var d = await api('/api/workspace/sync', { method: 'POST', body: { action: action } });
+      if (action === 'push') {
+        var n = (d.pushed || []).length, bad = (d.errors || []).length;
+        toast('已推送 ' + n + ' 个' + (bad ? '，失败 ' + bad + ' 个' : ''));
+      } else {
+        var m = (d.imported || []).length;
+        toast('已拉取 ' + m + ' 个' + (m ? '，可到历史会话里打开' : ''));
+      }
+      await loadWorkspace();
+    } catch (e) {
+      if (el) el.innerHTML = '<span class="bad">同步失败：' + esc(e.message) + '</span>';
+      toast('同步失败：' + e.message, true);
+    }
+  }
+
+  async function wsExport() {
+    if (!state.design) { toast('当前没有可导出的设计', true); return; }
+    try {
+      var d = await api('/api/workspace/export', {
+        method: 'POST', body: { session_id: state.sessionId || null }
+      });
+      toast('已导出：' + d.name);
+      window.location.href = '/api/workspace/download?name=' + encodeURIComponent(d.name);
+      loadWorkspace();
+    } catch (e) { toast('导出失败：' + e.message, true); }
+  }
+
+  async function wsShare() {
+    if (!state.design) { toast('当前没有可分享的设计', true); return; }
+    try {
+      var d = await api('/api/share', { method: 'POST', body: { session_id: state.sessionId || null } });
+      copyText(d.absolute_url || d.url);
+      toast('分享链接已复制：' + (d.absolute_url || d.url));
+      window.open(d.url, '_blank');
+      loadWorkspace();
+    } catch (e) { toast('分享失败：' + e.message, true); }
+  }
+
+  function wsImportFile() {
+    var f = $('#wsImportFile');
+    if (f) { f.value = ''; f.click(); }
+  }
+
+  async function wsImport(file) {
+    if (!file) return;
+    if (!/\.edaproj$/i.test(file.name)) { toast('请选择 .edaproj 项目包', true); return; }
+    var el = $('#wsStatus');
+    if (el) el.textContent = '正在导入 ' + file.name + ' …';
+    try {
+      var buf = await file.arrayBuffer();
+      var bytes = new Uint8Array(buf), chunks = '';
+      for (var i = 0; i < bytes.length; i += 0x8000) {
+        chunks += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      }
+      var b64 = btoa(chunks);
+      var d = await api('/api/workspace/import', {
+        method: 'POST', body: { base64: b64, name: file.name }
+      });
+      var act = await api('/api/history/activate', {
+        method: 'POST', body: { session_id: d.session_id }
+      });
+      state.sessionId = d.session_id;
+      if (act.result) { renderResult(act.result); }
+      var vb = $('#btnVersion');
+      if (vb) { vb.hidden = false; vb.textContent = 'v' + (d.meta.iteration || 1) + ' 历史'; }
+      toast('已导入：' + (d.title || file.name));
+      closeDrawers();
+    } catch (e) {
+      toast('导入失败：' + e.message, true);
+      if (el) el.innerHTML = '<span class="bad">导入失败：' + esc(e.message) + '</span>';
+    }
   }
 
   async function archiveCurrent() {
@@ -1464,6 +1797,49 @@
       };
     }
 
+    // v3.1：扣分明细点击 → 跳到对应标签页
+    var evalDetail = $('#evalDetail');
+    if (evalDetail) {
+      evalDetail.addEventListener('click', function (e) {
+        var li = e.target.closest ? e.target.closest('.ded-item') : null;
+        if (!li) return;
+        var tab = li.getAttribute('data-jump') || 'bom';
+        switchTab(tab);
+        var panel = $('#panel-' + tab);
+        if (panel) { try { panel.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (err) { /* ignore */ } }
+      });
+    }
+
+    // v3.1：A/B 方案对比
+    var cmpBtn = $('#btnCompare');
+    if (cmpBtn) {
+      cmpBtn.onclick = function () {
+        if (state.compareOpen) {
+          state.compareOpen = false;
+          var p = $('#comparePanel');
+          if (p) p.hidden = true;
+          cmpBtn.classList.remove('active');
+          return;
+        }
+        renderComparePanel(true);
+        cmpBtn.classList.toggle('active', !!state.compareOpen);
+      };
+    }
+
+    // v3.1：后台任务模式开关
+    var asyncBtn = $('#btnAsync');
+    if (asyncBtn) {
+      asyncBtn.classList.toggle('active', !!state.asyncMode);
+      asyncBtn.title = '开启后新建设计立即返回任务 ID，后台生成，可继续聊天';
+      asyncBtn.onclick = function () {
+        state.asyncMode = !state.asyncMode;
+        asyncBtn.classList.toggle('active', state.asyncMode);
+        toast(state.asyncMode
+          ? '已开启后台任务模式：大设计不再阻塞界面'
+          : '已切回同步模式：生成时会等待结果');
+      };
+    }
+
     // 结果工具条
     $$('#resultToolbar [data-export]').forEach(function (b) {
       b.onclick = function () { exportKind(b.dataset.export); };
@@ -1485,6 +1861,31 @@
       catch (e) { toast('JSON 无效：' + e.message, true); }
     };
     $('#btnApplyJson').onclick = applyJson;
+
+    // v3.1 工作台：项目包 / 分享 / 同步
+    var wsBtn = $('#btnWorkspace');
+    if (wsBtn) wsBtn.onclick = function () { openDrawer('workspaceDrawer'); };
+    var wsUserSave = $('#wsUserSave');
+    if (wsUserSave) {
+      wsUserSave.onclick = function () {
+        var v = ($('#wsUser').value || '').trim();
+        try {
+          if (v) localStorage.setItem('eda_user', v); else localStorage.removeItem('eda_user');
+        } catch (e) { /* ignore */ }
+        toast(v ? '已切换到使用者：' + v : '已恢复本机默认使用者');
+        loadWorkspace();
+      };
+    }
+    var wsProv = $('#wsProvider');
+    if (wsProv) wsProv.onchange = wsToggleProviderBox;
+    if ($('#wsSave')) $('#wsSave').onclick = wsSaveSettings;
+    if ($('#wsPush')) $('#wsPush').onclick = function () { wsSync('push'); };
+    if ($('#wsPull')) $('#wsPull').onclick = function () { wsSync('pull'); };
+    if ($('#wsExport')) $('#wsExport').onclick = wsExport;
+    if ($('#wsShare')) $('#wsShare').onclick = wsShare;
+    if ($('#wsImportBtn')) $('#wsImportBtn').onclick = wsImportFile;
+    var wsIn = $('#wsImportFile');
+    if (wsIn) wsIn.onchange = function () { wsImport(this.files[0]); };
 
     // 设置
     $('#btnSaveSettings').onclick = saveSettings;
@@ -1545,6 +1946,12 @@
         toast('已恢复上次的设计会话');
       }
     } catch (e) { /* 恢复失败不影响使用 */ }
+
+    // v3.1：深链接 —— #workspace / #history / #settings / #help 可直接打开对应抽屉
+    var deep = (location.hash || '').replace('#', '');
+    var deepMap = { workspace: 'workspaceDrawer', history: 'historyDrawer',
+      settings: 'settingsDrawer', help: 'helpDrawer', library: 'libraryDrawer' };
+    if (deepMap[deep]) openDrawer(deepMap[deep]);
 
     $('#chatInput').focus();
   }
