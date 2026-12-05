@@ -40,9 +40,10 @@ class LLMClient:
         self.wb_endpoint = s["workbuddy_endpoint"].rstrip("/")
         self.wb_key = s["workbuddy_key"]
         self.wb_model = s["workbuddy_model"]
-        # WorkBuddy reasoning 模型生成完整设计 JSON 较慢，至少给 180 秒
+        # WorkBuddy reasoning 模型生成完整设计 JSON 较慢，大板需求（10+ 芯片真实
+        # 工程场景）单轮可接近 5 分钟；v2.9.2 抬到 280s 并配中途断流抢救重试。
         if self.wb_enabled:
-            self.timeout = max(self.timeout, 180.0)
+            self.timeout = max(self.timeout, 280.0)
 
     @property
     def workbuddy_ready(self) -> bool:
@@ -107,6 +108,13 @@ class LLMClient:
 
         与自定义/免费通道不同：只支持 SSE 流式，鉴权头 x-wb-webapp-access-key。
         收集 content delta；reasoning_content 单独丢弃（Hy4 类推理模型思维链）。
+
+        v2.9.2 真实工程压测修复（W03/W04/W08 在 14 芯片级联大板上 400s 断流、
+        整板降级模板、点名芯片全丢）：
+          1. 断流抢救 —— SSE 超时/截断时，已收内容若能解析出完整 JSON 直接返回
+             （典型：JSON 已输出完但 [DONE]/chunked 收尾丢失）；
+          2. 失败整轮重试一次 —— 大模型通道偶发尾部 502 / ReadTimeout，重试
+             成功率显著高于降级；重试仍失败才抛 LLMError 交上层决策。
         """
         import json as _json
         url = self.wb_endpoint + "/.cloud/llm/chat/completions"
@@ -123,32 +131,48 @@ class LLMClient:
             "User-Agent": "EDA-Agent/2.7",
             "x-wb-webapp-access-key": self.wb_key,
         }
-        try:
-            with httpx.Client(timeout=self.timeout) as client:
-                with client.stream("POST", url, json=payload, headers=headers) as resp:
-                    if resp.status_code != 200:
-                        body = resp.read().decode("utf-8", "ignore")[:300]
-                        raise LLMError("WorkBuddy LLM HTTP %d: %s" % (resp.status_code, body))
-                    content_parts = []
-                    for line in resp.iter_lines():
-                        if not line or not line.startswith("data:"):
-                            continue
-                        data = line[5:].strip()
-                        if data == "[DONE]":
-                            break
-                        try:
-                            chunk = _json.loads(data)
-                            delta = chunk.get("choices", [{}])[0].get("delta", {}) or {}
-                            if delta.get("content"):
-                                content_parts.append(delta["content"])
-                        except Exception:
-                            continue
-                    text = "".join(content_parts)
-                    if not text:
-                        raise LLMError("WorkBuddy LLM 返回为空")
-                    return text
-        except httpx.HTTPError as e:
-            raise LLMError("WorkBuddy LLM 网络错误: %s" % e) from e
+        last_err: Exception | None = None
+        for attempt in range(2):
+            content_parts: list[str] = []
+            try:
+                with httpx.Client(timeout=self.timeout) as client:
+                    with client.stream("POST", url, json=payload, headers=headers) as resp:
+                        if resp.status_code != 200:
+                            body = resp.read().decode("utf-8", "ignore")[:300]
+                            raise LLMError("WorkBuddy LLM HTTP %d: %s" % (resp.status_code, body))
+                        for line in resp.iter_lines():
+                            if not line or not line.startswith("data:"):
+                                continue
+                            data = line[5:].strip()
+                            if data == "[DONE]":
+                                break
+                            try:
+                                chunk = _json.loads(data)
+                                delta = chunk.get("choices", [{}])[0].get("delta", {}) or {}
+                                if delta.get("content"):
+                                    content_parts.append(delta["content"])
+                            except Exception:
+                                continue
+                text = "".join(content_parts)
+                if not text:
+                    raise LLMError("WorkBuddy LLM 返回为空")
+                return text
+            except httpx.HTTPError as e:
+                # 断流抢救：已收片段能构成完整 JSON 就当有效响应
+                partial = "".join(content_parts)
+                if partial:
+                    try:
+                        extract_json(partial)
+                        return partial
+                    except LLMError:
+                        pass
+                last_err = e
+            except LLMError as e:
+                if "HTTP" in str(e) and attempt == 0:
+                    last_err = e   # 502/503 等可重试
+                    continue
+                raise
+        raise LLMError("WorkBuddy LLM 网络错误（重试 1 次仍失败）: %s" % last_err) from last_err
 
     def _chat_custom(self, messages, temperature, json_mode):
         payload = {

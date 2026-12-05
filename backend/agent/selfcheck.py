@@ -228,8 +228,15 @@ def simulate_power_on(design):
                     frontier.append(nb)
         if len(comp_reach) > len(reached):
             reached = comp_reach
-    # 判据：已接线元件全部互相连通（未接线的元件不计入）
+    # 判据：已接线元件全部互相连通（未接线的元件不计入）。
+    # v2.9.2（真实工程压测 W03/W04）：工程板上存在合法的「外部接口预留」孤立簇
+    # ——220VAC 输入端子（电源模块在板外）、未贴片的 Si4463 预留晶振座等。
+    # 只要所有有源器件（有 power_in/power_out 引脚的 IC）都在主连通分量内，
+    # 整板通电性成立；孤立的连接器/晶振/无源件降级为提示而非 NG。
     reachable = bool(wired_refs) and reached >= wired_refs
+    orphan_active = (wired_refs - reached) & active_refs
+    if not reachable and not orphan_active:
+        reachable = True  # 孤儿均为连接器/无源/晶振：通电性仍成立
 
     # 电源/地短路风险：同一元件的相邻引脚分属 power 和 gnd（常见于电源脚接反）
     short_risks = []

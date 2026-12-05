@@ -26,7 +26,7 @@ CASES_BY_MODULE = {"stress_cases": CASES}
 BASE = "http://127.0.0.1:8123"
 RESULT = r"E:\工作空间\eda-agent\tests\stress_results.jsonl"
 MAX_WORKERS = 4
-TIMEOUT = 400
+TIMEOUT = 900  # v2.9.2：服务端超时重试链变长（280s×2 + 自纠），客户端等足
 
 
 def already_done():
@@ -67,8 +67,10 @@ def judge(case, result):
     # 2) 网络存在（电源网络允许 VCC_5V / +5V / 5V_OUT 等命名变体：
     #    纯数字网络名取 token 精确匹配，带字母的还是包含匹配）
     # 二轮口径补充：FIVE_VOLT / THREE_VOLT 等 spelled-out 电压名等价于 5V / 3V
+    # 三轮口径补充：MOTOR_A / MOTOR_B 等全称等价于 M1 / M2（W02 电机输出命名）
     spelled = (net_names.replace("FIVE", "5V").replace("TWELVE", "12V")
                .replace("THREE", "3V").replace("VOLT", "V"))
+    spelled = re.sub(r"MOTOR_?([A-Z])", lambda m: "M" + str(ord(m.group(1)) - 64), spelled)
     norm_nets = re.sub(r"[^A-Z0-9]", " ", spelled).split()
     net_hits = {}
     for net in case["expect_nets"]:

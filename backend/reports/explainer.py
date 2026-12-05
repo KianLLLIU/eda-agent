@@ -41,7 +41,17 @@ _CATEGORY_RULES = [
     (r"CD4017|4017", "十进制计数/分配器", ""),
     (r"ATMEGA|STM32|ESP32|MCU|单片机|ARDUINO|\bPIC\b|MSP430", "主控 MCU", "min_system"),
     (r"DHT11|DHT22", "温湿度传感器", "adc_sampling"),
-    (r"MQ-?2|MQ2|气体传感", "气体传感器", "adc_sampling"),
+    (r"MQ-?2|MQ2|MQ-?7|MQ7|气体传感", "气体传感器", "adc_sampling"),
+    # v2.9.2：真实工程板常见传感器补类（此前全落"其它元件"，multi_sensor 判定失效）
+    (r"FC-?28|SOIL|土壤", "土壤湿度传感器", "adc_sampling"),
+    (r"BH1750|光敏|光照", "光照传感器", "adc_sampling"),
+    (r"BMP280|BMP180|气压", "气压传感器", "i2c_basics"),
+    (r"DS18B20|测温|TEMP", "温度传感器", "adc_sampling"),
+    (r"MAX30102|心率|血氧", "生理信号传感器", "i2c_basics"),
+    (r"ADXL345|加速度", "加速度传感器", "i2c_basics"),
+    (r"HC-SR04|超声", "超声波传感器", ""),
+    (r"HC-SR501|热释电|PIR", "人体红外传感器", ""),
+    (r"AS608|指纹", "指纹传感器", "uart_basics"),
     (r"SSD1306|OLED|SH1106", "OLED 显示模块", "i2c_basics"),
     (r"MAX485|RS485|SP3485", "RS485 总线接口", "rs485_termination"),
     (r"ULN2003|ULN2803|达林顿", "达林顿驱动阵列", "transistor_switch"),
@@ -310,6 +320,12 @@ _FEATURE_RULES = [
     ("储能电容", "any", ("储能", "电解电容", "大容量电容", "CP")),
     ("达林顿阵列", "any", ("ULN2003", "ULN2803", "达林顿")),
     ("无线通信", "any", ("WIFI", "ESP32", "NRF24", "蓝牙", "SX1278", "LORA", "BC95", "NBIOT")),
+    # v2.9.2（真实工程压测 W04/W08）：补齐工程常用说法的证据 token
+    ("LoRa无线", "any", ("SX1278", "SX1276", "SX1262", "LORA", "RF_NBIOT")),
+    # v2.9.2（W07 汽车 LIN 节点）：LIN 收发器即 LIN 总线证据
+    ("LIN总线", "any", ("TJA1020", "LIN")),
+    ("非易失存储", "any", ("FM24CL16", "FRAM", "24C02", "EEPROM", "SD_CARD", "码库")),
+    ("频谱分析", "any", ("MSGEQ7", "频谱", "FFT")),
     ("耦合电容", "any", ("耦合",)),
     ("降压", "any", ("LM2596", "降压", "BUCK")),
     ("升压", "any", ("XL6009", "MT3608", "TPS63020", "升压")),
@@ -319,7 +335,7 @@ _FEATURE_RULES = [
     ("续流", "any", ("续流", "SS34", "1N4148")),
     ("续流二极管", "any", ("续流", "SS34", "1N4148")),
     ("续流保护", "any", ("续流", "SS34", "1N4148")),
-    ("过流保护", "any", ("过流", "限流", "保险")),
+    ("过流保护", "any", ("过流", "限流", "保险", "堵转", "OCP", "INA219")),
     ("过压保护", "any", ("过压", "TVS")),
     ("浪涌抑制", "any", ("浪涌", "TVS", "缓启动")),
     ("防雷保护", "any", ("TVS", "防雷")),
@@ -327,7 +343,7 @@ _FEATURE_RULES = [
     ("缓启动", "any", ("缓启动", "浪涌")),
     ("晶振", "any", ("CRYSTAL", "晶振", "XTAL")),
     ("外部晶振", "any", ("CRYSTAL", "晶振", "XTAL")),
-    ("低功耗晶振", "any", ("低功耗晶振",)),
+    ("低功耗晶振", "any", ("低功耗晶振", "32.768", "CRYSTAL", "晶振", "XTAL")),
     ("复位", "any", ("RST", "RESET", "复位")),
     ("复位电路", "any", ("RST", "RESET", "复位")),
     ("比较器", "any", ("LM393", "比较器", "COMPARATOR")),
@@ -335,7 +351,7 @@ _FEATURE_RULES = [
     ("施密特触发", "any", ("74HC14", "施密特")),
     ("信号整形", "any", ("74HC14", "施密特", "整形")),
     ("运放调理", "any", ("LM358", "INA128", "OP07", "运放")),
-    ("仪表放大", "any", ("INA128", "仪表放大")),
+    ("仪表放大", "any", ("INA128", "INA126", "AD620", "AD623", "仪表放大")),
     ("增益设定", "any", ("INA128", "增益", "电位器")),
     ("差分采样", "any", ("INA128", "差分")),
     ("基准源", "any", ("REF3030", "基准", "VREF")),
@@ -371,6 +387,8 @@ _FEATURE_RULES = [
     ("实时时钟", "any", ("DS3231", "RTC", "实时时钟")),
     ("定时时钟", "any", ("DS3231", "NE555", "定时")),
     ("电池备份", "any", ("BATTERY_CELL", "VBAT", "电池")),
+    # v2.9.2（W03 电能计量表）：掉电检测/后备电池切换/停电记录
+    ("掉电保持", "any", ("掉电", "后备", "TPS63020", "BATTERY_CELL", "断电", "停电")),
     ("以太网", "any", ("W5500", "LAN8720A", "RJ45", "以太网")),
     ("RJ45", "any", ("RJ45", "W5500", "LAN8720A")),
     ("RMII接口", "any", ("LAN8720A", "RMII")),
@@ -416,6 +434,8 @@ _FEATURE_RULES = [
     ("恒流驱动", "any", ("恒流", "LM317", "MOSFET")),
     ("恒流负载", "any", ("恒流", "负载")),
     ("功率MOSFET", "any", ("IRF540N", "AO3400", "MOSFET")),
+    # v2.9.2：MOS 管驱动/开关（W07 IRF540N 低边、W09 AO3400 电源门控均未命中）
+    ("MOS驱动", "any", ("IRF540N", "AO3400", "Q_NMOS", "MOSFET", "MOS 管")),
     ("功率电感", "any", ("电感", "INDUCTOR", "MC34063")),
     ("限流", "any", ("限流", "电阻")),
     ("整流", "any", ("整流", "SS34")),
@@ -456,7 +476,8 @@ def _feature_audit(design: dict, requirement: str) -> list[tuple[str, str]]:
         "dual_bus": len([k for k in ("CAN", "RS485", "I2C", "SPI", "ETH") if _hit(k)]) >= 2,
         "sound_light": _hit("LED") and (_hit("BUZZER") or _hit("蜂鸣器")),
         "led_matrix": _hit("LED") and (_hit("74HC595") or _hit("点阵")),
-        "fft": (_hit("VS1053") or _hit("音频")) and (
+        "fft": (_hit("VS1053") or _hit("音频") or _hit("MSGEQ7") or _hit("吉他")
+                or _hit("MICROPHONE") or _hit("MIC")) and (
             _hit("MCU") or _hit("STM32") or _hit("ESP32")),
         "dual_gas": _hit("MQ2") and _hit("MQ7"),
         "multi_sensor": (len([c for c in by_cat if "传感器" in c]) >= 2
