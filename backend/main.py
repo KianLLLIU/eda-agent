@@ -51,6 +51,7 @@ from .agent.validator import DesignError, validate_design
 from .kicad_gen.render_svg import build_svg
 from .kicad_gen.bom import bom_markdown, netlist_markdown
 from .reports import work_report, operation_guide, hardware_requirements, explain_design
+from .reports.scoring import evaluate as evaluate_design, to_markdown as score_markdown
 
 app = FastAPI(
     title="EDA Agent",
@@ -77,6 +78,18 @@ class GenerateRequest(BaseModel):
     use_llm: bool | None = Field(None, description="是否强制使用 LLM；None 表示自动")
     difficulty: str = Field("intermediate", description="难度：beginner/intermediate/advanced")
     style: str = Field("classic", description="电路板风格：classic/minimal/retro")
+    # v3.0 对标模式：显式给出期望型号 / 功能时，评分以期望为准（压测 / 教学对标用）
+    expect_chips: list[str] | None = Field(None, description="期望出现的型号清单（可选）")
+    expect_features: list[str] | None = Field(None, description="期望实现的功能清单（可选）")
+
+
+class ScoreRequest(BaseModel):
+    """v3.0 独立评分：对已有设计 / 结果包打分，不必重新生成。"""
+    design: dict = Field(..., description="设计 JSON")
+    requirement: str = Field("", description="需求原文（自动基准来源）")
+    selfcheck: dict | None = Field(None, description="自检结果（连线维度依据）")
+    expect_chips: list[str] | None = Field(None, description="显式期望型号（可选）")
+    expect_features: list[str] | None = Field(None, description="显式期望功能（可选）")
 
 
 class RevisionRequest(BaseModel):
@@ -263,7 +276,8 @@ def _selfcheck_markdown(sc: dict) -> str:
 
 def assemble_result(design: dict, requirement: str, mode: str,
                     difficulty: str = "intermediate", style: str = "classic",
-                    project_name: str | None = None, session: str | None = None) -> dict:
+                    project_name: str | None = None, session: str | None = None,
+                    expect_chips=None, expect_features=None) -> dict:
     """设计 JSON → 完整结果包（工程文件 + SVG + 报告 + zip）"""
     project_name = project_name or _slugify(design.get("title", "circuit"))
     session = session or uuid.uuid4().hex[:8]
@@ -339,7 +353,26 @@ def assemble_result(design: dict, requirement: str, mode: str,
     with open(os.path.join(out_dir, "自检报告.md"), "w", encoding="utf-8") as f:
         f.write(sc_md)
 
-    zip_path = package_project(out_dir, project_name)  # 布线+自检后再打包
+    # v3.0 绘图评价系统：三维评分（元件选取 / 连线 / 功能实现），写入结果 + 工程包
+    try:
+        evaluation = evaluate_design(design, requirement, selfcheck,
+                                     explain_md=explain_md,
+                                     expect_chips=expect_chips,
+                                     expect_features=expect_features)
+        ev_md = score_markdown(evaluation)
+    except Exception as e:  # noqa: BLE001
+        evaluation = {"total": 0, "grade": "E", "grade_label": "评分异常",
+                      "summary": "评分失败: %s" % e, "dimensions": {},
+                      "deductions": [], "mode": "error"}
+        ev_md = "评分失败：%s\n" % e
+    with open(os.path.join(out_dir, "设计质量评分.md"), "w", encoding="utf-8") as f:
+        f.write(ev_md)
+    # 评分摘要附在讲解文档末尾，学习 / 提交时一并可见
+    explain_md = explain_md.rstrip() + "\n\n---\n\n" + ev_md + "\n"
+    with open(os.path.join(out_dir, "原理讲解与画图思路.md"), "w", encoding="utf-8") as f:
+        f.write(explain_md)
+
+    zip_path = package_project(out_dir, project_name)  # 布线+自检+评分后再打包
 
     return {
         "design": design,
@@ -360,6 +393,9 @@ def assemble_result(design: dict, requirement: str, mode: str,
         "routing": routing,
         "selfcheck": selfcheck,
         "selfcheck_md": sc_md,
+        "evaluation": evaluation,
+        "evaluation_md": ev_md,
+        "explain_md": explain_md,
     }
 
 
@@ -430,12 +466,29 @@ def build(req: BuildRequest):
 
 @app.post("/api/design")
 def design_once(req: GenerateRequest):
-    """一步到位：自然语言 → 完整工程 + 全部报告 + 实时构图 SVG"""
+    """一步到位：自然语言 → 完整工程 + 全部报告 + 三维评分 + 实时构图 SVG"""
     design, mode = generate_design_json(req.requirement, use_llm=req.use_llm, difficulty=req.difficulty)
-    result = assemble_result(design, req.requirement, mode, req.difficulty, req.style)
+    result = assemble_result(design, req.requirement, mode, req.difficulty, req.style,
+                             expect_chips=req.expect_chips,
+                             expect_features=req.expect_features)
     result["keywords"] = extract_keywords(req.requirement)
     result["analysis"] = nlu.analyze(req.requirement)
     return result
+
+
+@app.post("/api/score")
+def score_design(req: ScoreRequest):
+    """v3.0 独立评分：对已有设计打分（不必重新生成）。
+
+    默认从需求自动抽取评价基准；显式给定期望时切换为对标模式。
+    """
+    try:
+        ev = evaluate_design(req.design, req.requirement, req.selfcheck,
+                             expect_chips=req.expect_chips,
+                             expect_features=req.expect_features)
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail="评分失败: %s" % e) from e
+    return {"ok": True, "evaluation": ev, "evaluation_md": score_markdown(ev)}
 
 
 @app.post("/api/revision")

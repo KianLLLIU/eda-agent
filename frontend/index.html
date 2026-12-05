@@ -225,6 +225,19 @@
             <p class="result-meta" id="resultMeta"></p>
             <p class="route-badge" id="routeBadge" hidden></p>
             <p class="check-badge" id="checkBadge" hidden></p>
+            <!-- v3.0 绘图评价系统：三维评分卡片 -->
+            <div class="eval-card" id="evalCard" hidden>
+              <button class="eval-head" id="evalToggle" type="button" aria-expanded="false">
+                <span class="eval-score" id="evalScore">—</span>
+                <span class="eval-meta">
+                  <b id="evalGrade">—</b>
+                  <span id="evalSummary">设计质量评分</span>
+                </span>
+                <span class="eval-chevron" id="evalChevron">▾</span>
+              </button>
+              <div class="eval-bars" id="evalBars"></div>
+              <div class="eval-detail" id="evalDetail" hidden></div>
+            </div>
           </div>
           <div class="result-actions">
             <a class="btn-download" id="btnDownload" href="#" download>

@@ -340,6 +340,42 @@
       }
     }
 
+    // v3.0：三维评分卡片（元件选取 / 连线 / 功能实现）
+    var evCard = $('#evalCard');
+    if (evCard) {
+      var ev = data.evaluation;
+      if (ev && typeof ev.total === 'number') {
+        var dims = ev.dimensions || {};
+        var defs = [
+          ['selection', '元件选取正确性'],
+          ['wiring', '连线正确性'],
+          ['function', '功能实现程度']
+        ];
+        $('#evalScore').innerHTML = ev.total.toFixed(0) + '<small>/100</small>';
+        $('#evalGrade').textContent = ev.grade + ' · ' + (ev.grade_label || '');
+        $('#evalSummary').textContent = '设计质量评分';
+        $('#evalBars').innerHTML = defs.map(function (d) {
+          var sub = dims[d[0]] || {};
+          var sc = sub.score || 0, mx = sub.max || 100;
+          var pct = Math.max(0, Math.min(100, sc / mx * 100));
+          var cls = pct >= 80 ? 'good' : pct >= 60 ? 'mid' : 'low';
+          return '<div class="eval-bar-row"><span class="eval-bar-label">' + d[1] + '</span>'
+            + '<span class="eval-bar-track"><span class="eval-bar-fill ' + cls
+            + '" style="width:' + pct.toFixed(0) + '%"></span></span>'
+            + '<span class="eval-bar-num">' + sc.toFixed(0) + '/' + mx + '</span></div>';
+        }).join('');
+        var ded = ev.deductions || [];
+        $('#evalDetail').innerHTML = (ded.length
+          ? '<ul>' + ded.map(function (x) { return '<li>' + escapeHtml(x) + '</li>'; }).join('') + '</ul>'
+          : '<ul><li>无扣分项，三项均达标。</li></ul>')
+          + '<p class="eval-basis">评分模式：' + (ev.mode === 'explicit' ? '显式期望对标' : '需求自动抽取')
+          + ' · 静态规则评价，不替代 SI/PI 仿真</p>';
+        evCard.hidden = false;
+      } else {
+        evCard.hidden = true;
+      }
+    }
+
     ['bom', 'netlist', 'report', 'guide', 'hardware', 'explain', 'selfcheck'].forEach(function (k) {
       var el = $('#panel-' + k);
       if (el) el.innerHTML = '<div class="md">' + renderMd(data[k + '_md']) + '</div>';
@@ -1414,6 +1450,19 @@
       applyTransform();
     });
     window.addEventListener('mouseup', function () { dragging = false; vp.classList.remove('dragging'); });
+
+    // v3.0：评分卡片展开 / 折叠
+    var evToggle = $('#evalToggle');
+    if (evToggle) {
+      evToggle.onclick = function () {
+        var card = $('#evalCard');
+        var detail = $('#evalDetail');
+        var open = !card.classList.contains('open');
+        card.classList.toggle('open', open);
+        if (detail) detail.hidden = !open;
+        evToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      };
+    }
 
     // 结果工具条
     $$('#resultToolbar [data-export]').forEach(function (b) {
