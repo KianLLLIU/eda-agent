@@ -41,6 +41,8 @@ jobs:
           python tests/test_jobs.py
           python tests/test_spice.py
           python tests/test_knowledge_db.py
+          python tests/test_local_model.py
+          python tests/test_workspace.py
           python tests/ci_smoke.py
 
       - name: Generate application icon
