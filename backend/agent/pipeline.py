@@ -37,7 +37,7 @@ from ..kicad_gen import (
 from . import nlu
 from .llm import LLMClient, LLMError, extract_json
 from .prompts import SYSTEM_PROMPT, build_user_prompt, missing_named_chips
-from .validator import validate_design, DesignError
+from .validator import validate_design, sanitize_design, DesignError
 
 
 def _assert_named_chips(design: dict, requirement: str) -> None:
@@ -269,6 +269,16 @@ def generate_design_json(requirement: str, use_llm: bool = None,
                         last_err = e2
                     except LLMError:
                         break
+                # v2.9.1：自纠 2 轮仍失败时，不再整板降级到模板（那会丢掉
+                # 用户点名的所有芯片），而是容错净化最后一次 LLM 输出：
+                # 只删除非法/跨网引脚，保留其余元件、网络与型号。
+                try:
+                    clean, fixes = sanitize_design(extract_json(cur))
+                    clean = validate_design(clean)
+                    _assert_named_chips(clean, requirement)
+                    return clean, f"llm:{client.mode}(净化{len(fixes)}处)"
+                except Exception:
+                    pass
             # LLM 失败时降级到模板模式，保证可用性
             tpl = _match_template(requirement, analysis)
             return _load_template(tpl), f"template(降级: {e})"

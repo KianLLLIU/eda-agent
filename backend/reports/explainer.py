@@ -24,8 +24,10 @@ from collections import defaultdict
 
 from .. import knowledge as kb
 
-POWER_RE = re.compile(r"(VCC|VDD|VIN|VBAT|3V3|5V|12V|\+3V3|\+5V)", re.I)
-GND_RE = re.compile(r"(GND|VSS|AGND|DGND|0V)", re.I)
+POWER_RE = re.compile(
+    r"(VCC|VDD|VIN|VBAT|VBUS|VSYS|VOUT|3V3|5V|12V|24V|"
+    r"FIVE[_-]?VOLT|THREE[_-]?VOLT|TWELVE[_-]?VOLT|POWER|\+3V3|\+5V)", re.I)
+GND_RE = re.compile(r"(GND|VSS|AGND|DGND|GROUND|0V)", re.I)
 
 # 器件类别识别规则：(正则, 类别名, 知识库检索词)
 # 顺序：具体器件在前，通用电阻/电容在后，避免 LED1 被 R\d 之类误匹配。
@@ -305,7 +307,9 @@ _FEATURE_RULES = [
     ("电源滤波", "any", ("电源滤波", "滤波", "LC滤波")),
     ("滤波", "any", ("滤波", "RC")),
     ("RC滤波", "any", ("RC", "滤波")),
-    ("储能电容", "any", ("储能",)),
+    ("储能电容", "any", ("储能", "电解电容", "大容量电容", "CP")),
+    ("达林顿阵列", "any", ("ULN2003", "ULN2803", "达林顿")),
+    ("无线通信", "any", ("WIFI", "ESP32", "NRF24", "蓝牙", "SX1278", "LORA", "BC95", "NBIOT")),
     ("耦合电容", "any", ("耦合",)),
     ("降压", "any", ("LM2596", "降压", "BUCK")),
     ("升压", "any", ("XL6009", "MT3608", "TPS63020", "升压")),
@@ -404,6 +408,10 @@ _FEATURE_RULES = [
     ("模式切换", "any", ("模式", "MODE")),
     ("闭环控制", "any", ("编码器", "闭环")),
     ("编码器反馈", "any", ("编码器", "闭环")),
+    ("反馈", "any", ("反馈", "FB", "取样", "分压")),
+    ("同步采样", "any", ("同步采样", "多通道", "ADS1115")),
+    ("sync采样", "any", ("同步采样", "多通道", "ADS1115")),
+    ("双电源", "custom", ("dual_supply",)),
     ("限位保护", "any", ("限位", "ENDSTOP")),
     ("恒流驱动", "any", ("恒流", "LM317", "MOSFET")),
     ("恒流负载", "any", ("恒流", "负载")),
@@ -419,7 +427,7 @@ _FEATURE_RULES = [
     ("温控散热", "any", ("温控", "风扇", "温度")),
     ("无线通讯", "any", ("WIFI", "ESP32", "NRF24", "蓝牙")),
     ("频率测量", "any", ("频率", "COUNT", "定时器")),
-    ("码库存储", "any", ("EEPROM", "FLASH", "SD_CARD")),
+    ("码库存储", "any", ("EEPROM", "FLASH", "SD_CARD", "24C02", "FM24CL16", "FRAM")),
 ]
 
 
@@ -453,6 +461,8 @@ def _feature_audit(design: dict, requirement: str) -> list[tuple[str, str]]:
         "dual_gas": _hit("MQ2") and _hit("MQ7"),
         "multi_sensor": (len([c for c in by_cat if "传感器" in c]) >= 2
                          or _hit("多传感器") or _hit("多参数")),
+        "dual_supply": len([k for k in ("5V", "3V3", "12V", "6V", "VBAT")
+                            if _hit(k)]) >= 2,
     }
 
     out = []

@@ -128,6 +128,8 @@ SYSTEM_PROMPT = """你是 W，EDA Agent 的电路设计助手，同时也是一�
 - 电源/地网络要同时接到连接器、有源器件和负载中的至少两类，避免只有单个引脚的孤岛网络；
   每个网络的 connections 尽量不少于 2 个引脚；
 - 网络命名使用大写英文字母与下划线（如 VCC、GND、NET_LED）；
+- 电源网络名必须带电压数字与 V（如 5V、3V3、VCC_5V、VIN_12V），
+  严禁写成 NET_FIVE_VOLT / NET_THREE_VOLT 这类英文拼写；
 - 元件编号（ref）唯一，如 R1、R2、C1、U1、LED1、Y1、J1；
 - 输出必须是合法 JSON，不要输出任何解释文字。
 """

@@ -31,8 +31,9 @@ from .validator import validate_design, DesignError
 # ---------------------------------------------------------------- 数据结构
 
 POWER_PAT = re.compile(
-    r"(VCC|VDD|VIN|VBAT|VBUS|VSYS|VOUT|1V2|1V8|2V5|3V3|4V2|5V|12V|24V|\+3V3|\+5V)", re.I)
-GND_PAT = re.compile(r"(GND|VSS|AGND|DGND|0V)", re.I)
+    r"(VCC|VDD|VIN|VBAT|VBUS|VSYS|VOUT|1V2|1V8|2V5|3V3|4V2|5V|12V|24V|"
+    r"FIVE[_-]?VOLT|THREE[_-]?VOLT|TWELVE[_-]?VOLT|POWER|\+3V3|\+5V)", re.I)
+GND_PAT = re.compile(r"(GND|VSS|AGND|DGND|GROUND|0V)", re.I)
 
 # v2.9：不再靠硬编码型号列表判断"有源器件"，直接看符号引脚电气类型。
 _ACTIVE_ETYPES = ("power_in", "power_out")

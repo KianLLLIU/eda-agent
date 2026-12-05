@@ -65,12 +65,15 @@ def validate_design(design: dict) -> dict:
             if ref not in valid_pins:
                 continue
             if pin not in valid_pins[ref]:
-                raise DesignError(f"引脚无效: {ref}.{pin}（元件 {ref} 没有该引脚）")
+                raise DesignError(
+                    f"引脚无效: {ref}.{pin}（元件 {ref} 没有该引脚；"
+                    f"合法引脚: {', '.join(sorted(valid_pins[ref], key=lambda x: (len(x), x)))}）")
             key = (ref, pin)
             # 同一个引脚出现在两个网络里 = 短路，必须拦下来
             if key in used_pins and used_pins[key] != name:
                 raise DesignError(
-                    f"引脚 {ref}.{pin} 同时属于网络 {used_pins[key]} 与 {name}，会造成短路")
+                    f"引脚 {ref}.{pin} 同时属于网络 {used_pins[key]} 与 {name}，会造成短路；"
+                    f"请从其中一个网络移除该引脚，不要删除整个元件")
             used_pins[key] = name
             conns.append({"ref": ref, "pin": pin})
         if conns:
@@ -88,3 +91,56 @@ def validate_design(design: dict) -> dict:
         design.setdefault("groups", []).append({"name": "其他", "refs": leftover})
 
     return design
+
+
+def sanitize_design(design: dict) -> tuple[dict, list[str]]:
+    """容错净化：自纠仍失败时，尽量保住用户点名芯片与设计结构。
+
+    只做两类安全修复：
+      1. 删除指向不存在元件 / 不存在引脚的连接；
+      2. 同一引脚跨网时保留首次出现，删除后续重复连接。
+
+    返回 (净化后的设计, 修复说明列表)。与 validate_design 不同，本函数
+    **不抛异常**，用于避免整板降级到模板导致用户点名芯片全部丢失。
+    """
+    import copy
+
+    d = copy.deepcopy(design)
+    fixes: list[str] = []
+    comps = {c.get("ref"): c for c in d.get("components", []) or []}
+    valid_pins = {}
+    for ref, c in comps.items():
+        sym = get_symbol("%s:%s" % (c.get("lib", ""), c.get("symbol", "")))
+        valid_pins[ref] = {str(p[0]) for p in sym["pins"]} if sym else set()
+
+    used = {}
+    cleaned = []
+    for net in d.get("nets", []) or []:
+        name = (net.get("name") or "").strip().upper().replace(" ", "_")
+        if not name:
+            continue
+        conns = []
+        for conn in net.get("connections", []) or []:
+            ref, pin = conn.get("ref"), str(conn.get("pin", ""))
+            if ref not in valid_pins:
+                fixes.append("删除网络 %s 中指向不存在元件 %s 的连接" % (name, ref))
+                continue
+            if pin not in valid_pins[ref]:
+                fixes.append("删除网络 %s 中 %s.%s（非法引脚）" % (name, ref, pin))
+                continue
+            key = (ref, pin)
+            if key in used and used[key] != name:
+                fixes.append("从网络 %s 移除跨网短路引脚 %s.%s（保留 %s）"
+                             % (name, ref, pin, used[key]))
+                continue
+            used[key] = name
+            conns.append({"ref": ref, "pin": pin})
+        if conns:
+            cleaned.append({"name": name, "connections": conns})
+    d["nets"] = cleaned
+
+    wired = {c["ref"] for n in cleaned for c in n["connections"]}
+    for g in d.get("groups", []) or []:
+        g["refs"] = [r for r in g.get("refs", []) if r in wired]
+    d["groups"] = [g for g in d.get("groups", []) if g.get("refs")]
+    return d, fixes

@@ -21,6 +21,7 @@ import httpx
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stress_cases import CASES
+CASES_BY_MODULE = {"stress_cases": CASES}
 
 BASE = "http://127.0.0.1:8123"
 RESULT = r"E:\工作空间\eda-agent\tests\stress_results.jsonl"
@@ -65,7 +66,10 @@ def judge(case, result):
 
     # 2) 网络存在（电源网络允许 VCC_5V / +5V / 5V_OUT 等命名变体：
     #    纯数字网络名取 token 精确匹配，带字母的还是包含匹配）
-    norm_nets = re.sub(r"[^A-Z0-9]", " ", net_names).split()
+    # 二轮口径补充：FIVE_VOLT / THREE_VOLT 等 spelled-out 电压名等价于 5V / 3V
+    spelled = (net_names.replace("FIVE", "5V").replace("TWELVE", "12V")
+               .replace("THREE", "3V").replace("VOLT", "V"))
+    norm_nets = re.sub(r"[^A-Z0-9]", " ", spelled).split()
     net_hits = {}
     for net in case["expect_nets"]:
         key = re.sub(r"[^A-Z0-9]", "", net.upper())
@@ -158,13 +162,18 @@ def run_one(case):
 
 def main():
     """支持 --ids X04,H02 与 --out <jsonl> 做定点复测。"""
-    global RESULT, MAX_WORKERS
+    global RESULT, MAX_WORKERS, CASES
     argv = sys.argv[1:]
     selected = None
     if "--out" in argv:
         RESULT = argv[argv.index("--out") + 1]
     if "--workers" in argv:
         MAX_WORKERS = max(1, int(argv[argv.index("--workers") + 1]))
+    if "--cases" in argv:
+        mod = argv[argv.index("--cases") + 1]
+        if mod not in CASES_BY_MODULE:
+            CASES_BY_MODULE[mod] = __import__(mod).CASES
+        CASES = CASES_BY_MODULE[mod]
     if "--ids" in argv:
         selected = {x.strip() for x in argv[argv.index("--ids") + 1].split(",") if x.strip()}
     done = set() if selected else already_done()

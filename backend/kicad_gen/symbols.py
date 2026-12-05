@@ -793,6 +793,64 @@ def _extended_chips():
         "Sensor:MQ-7": _generic_ic(
             [("1", "VCC", POWER_IN), ("2", "GND", POWER_IN),
              ("3", "DO", OUTPUT), ("4", "AO", OUTPUT)]),
+        # v2.9.1 二轮压测补漏：新 60 块用例引入的 12 种芯片
+        "Amplifier_Instrumentation:AD620": _generic_ic(
+            [("1", "RG", PASSIVE), ("2", "IN-", INPUT), ("3", "IN+", INPUT),
+             ("4", "V-", POWER_IN)],
+            [("5", "REF", INPUT), ("6", "OUT", OUTPUT),
+             ("7", "V+", POWER_IN), ("8", "RG", PASSIVE)]),
+        "Memory_EEPROM:24C02": _generic_ic(
+            [("1", "A0", INPUT), ("2", "A1", INPUT), ("3", "A2", INPUT),
+             ("4", "GND", POWER_IN)],
+            [("5", "SDA", BIDI), ("6", "SCL", INPUT),
+             ("7", "WP", INPUT), ("8", "VCC", POWER_IN)]),
+        "Sensor_Fingerprint:AS608": _generic_ic(
+            [("1", "VCC", POWER_IN), ("2", "GND", POWER_IN),
+             ("3", "TXD", OUTPUT), ("4", "RXD", INPUT), ("5", "WAKE", INPUT)]),
+        "RF_NBIoT:BC95": _generic_ic(
+            [("1", "VCC", POWER_IN), ("2", "GND", POWER_IN),
+             ("3", "TXD", INPUT), ("4", "RXD", OUTPUT), ("5", "RESET", INPUT)],
+            [("6", "PSM", INPUT), ("7", "ANT", PASSIVE)]),
+        "Sensor_Soil:FC-28": _generic_ic(
+            [("1", "VCC", POWER_IN), ("2", "GND", POWER_IN),
+             ("3", "DO", OUTPUT), ("4", "AO", OUTPUT)]),
+        "Memory_FRAM:FM24CL16": _generic_ic(
+            [("1", "A0", INPUT), ("2", "A1", INPUT), ("3", "WP", INPUT),
+             ("4", "GND", POWER_IN)],
+            [("5", "SDA", BIDI), ("6", "SCL", INPUT),
+             ("7", "NC", PASSIVE), ("8", "VCC", POWER_IN)]),
+        "Display_TFT:ILI9341": _generic_ic(
+            [("1", "VCC", POWER_IN), ("2", "GND", POWER_IN),
+             ("3", "CS", INPUT), ("4", "RESET", INPUT), ("5", "DC", INPUT)],
+            [("6", "SDI", INPUT), ("7", "SCK", INPUT),
+             ("8", "LED", POWER_IN), ("9", "SDO", OUTPUT)]),
+        "Actuator_Servo:MG995": _generic_ic(
+            [("1", "GND", POWER_IN), ("2", "VCC", POWER_IN),
+             ("3", "PWM", INPUT)]),
+        "Audio_Equalizer:MSGEQ7": _generic_ic(
+            [("1", "AUDIO_IN", INPUT), ("2", "STROBE", INPUT),
+             ("3", "RESET", INPUT), ("4", "GND", POWER_IN)],
+            [("5", "VCC", POWER_IN), ("6", "DC_OUT", OUTPUT),
+             ("7", "NC", PASSIVE), ("8", "AUDIO_OUT", OUTPUT)]),
+        "RF_LoRa:SX1278": _generic_ic(
+            [("1", "GND", POWER_IN), ("2", "VCC", POWER_IN),
+             ("3", "MISO", OUTPUT), ("4", "MOSI", INPUT), ("5", "SCK", INPUT)],
+            [("6", "NSS", INPUT), ("7", "RESET", INPUT),
+             ("8", "DIO0", OUTPUT), ("9", "ANT", PASSIVE)]),
+        "Interface_LIN:TJA1020": _generic_ic(
+            [("1", "VBAT", POWER_IN), ("2", "GND", POWER_IN),
+             ("3", "TXD", INPUT), ("4", "RXD", OUTPUT)],
+            [("5", "NSLP", INPUT), ("6", "LIN", BIDI),
+             ("7", "INH", OUTPUT), ("8", "VCC", POWER_IN)]),
+        "CurrentLoop:XTR115": _generic_ic(
+            [("1", "VREF", POWER_OUT), ("2", "IIN", INPUT),
+             ("3", "IOUT", OUTPUT), ("4", "V+", POWER_IN)],
+            [("5", "GND", POWER_IN), ("6", "EOUT", OUTPUT)]),
+        "Radio:RDA5807": _generic_ic(
+            [("1", "ANT", INPUT), ("2", "GND", POWER_IN),
+             ("3", "SDA", BIDI), ("4", "SCL", INPUT)],
+            [("5", "VCC", POWER_IN), ("6", "AUDIO_L", OUTPUT),
+             ("7", "AUDIO_R", OUTPUT), ("8", "RST", INPUT)]),
     }
     return out
 
