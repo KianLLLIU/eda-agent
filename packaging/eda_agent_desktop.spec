@@ -41,6 +41,8 @@ hiddenimports = [
     "backend.kicad_gen.pcb", "backend.kicad_gen.project",
     "backend.kicad_gen.bom", "backend.kicad_gen.symbols",
     "backend.kicad_gen.render_svg", "backend.reports",
+    # v3.0 绘图评价系统：main.py 以子模块方式导入，PyInstaller 静态分析可能漏掉
+    "backend.reports.scoring", "backend.reports.explainer",
     "desktop", "desktop.app",
 ]
 
