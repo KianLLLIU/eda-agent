@@ -33,6 +33,9 @@
     </div>
 
     <div class="top-actions">
+      <button class="icon-btn" id="btnAdmin" title="管理台：账号 / 令牌 / 审计" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.2-2.9 7.6-7 9-4.1-1.4-7-4.8-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
+      </button>
       <button class="icon-btn" id="btnWorkspace" title="工作台：项目包 / 分享 / 云同步">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19a4.5 4.5 0 0 0 .8-8.9A6 6 0 0 0 6.4 8.6 4.2 4.2 0 0 0 7 19z"/><path d="M12 12v7M9 16l3-3 3 3"/></svg>
       </button>
@@ -579,12 +582,82 @@
       <h3 class="ws-h3">分享记录</h3>
       <div class="ws-list" id="wsShares"><div class="empty-drawer">暂无</div></div>
 
+      <h3 class="ws-h3">备份与恢复 <span class="ws-h3-sub">管理员</span></h3>
+      <div class="ws-actions">
+        <button class="btn-outline" id="wsBackupExport">⤓ 立即备份</button>
+        <label class="check-row" style="margin-left:4px">
+          <input type="checkbox" id="wsBackupWithAuth"><span>含账号库</span>
+        </label>
+        <button class="btn-outline" id="wsBackupImportBtn">⤒ 从备份恢复</button>
+        <input type="file" id="wsBackupImportFile" accept=".edabak" hidden>
+      </div>
+      <div class="ws-backup-info" id="wsBackupInfo">读取中…</div>
+      <div class="ws-list" id="wsBackupList"></div>
+      <p class="settings-note">
+        备份含会话 / 项目包 / 分享页 / 知识库 / 设置；<b>账号库默认不含</b>（含密码哈希，勿随网盘流转）。
+        恢复前会自动存一份当前状态的安全快照。
+      </p>
+
       <h3 class="ws-h3">运行状态 <button class="text-btn" id="wsMetricsRefresh">刷新</button></h3>
       <div class="ws-metrics" id="wsMetrics"><div class="empty-drawer">加载中…</div></div>
       <p class="settings-note">
         指标只统计本进程（uvicorn 多 worker 时每个进程各算一份）；Prometheus 文本见
         <code>/api/metrics?format=prometheus</code>。
       </p>
+    </div>
+  </aside>
+
+  <aside class="drawer wide xwide" id="adminDrawer" hidden>
+    <div class="drawer-head">
+      <h2>管理台 · 账号 / 令牌 / 审计</h2>
+      <button class="icon-btn" data-close-drawer="adminDrawer">✕</button>
+    </div>
+    <div class="drawer-body">
+      <div class="admin-tabs" id="adminTabs">
+        <button class="admin-tab active" data-atab="users">用户</button>
+        <button class="admin-tab" data-atab="tokens">令牌</button>
+        <button class="admin-tab" data-atab="audit">审计</button>
+      </div>
+
+      <div class="admin-panel" id="admin-users">
+        <div class="admin-bar">
+          <input class="field-input" id="adminNewUser" placeholder="用户名（3~32 位字母数字）">
+          <input class="field-input" id="adminNewPass" type="password" placeholder="初始密码（≥8 位，含字母数字）">
+          <select class="field-input" id="adminNewRole">
+            <option value="editor">editor 编辑者</option>
+            <option value="viewer">viewer 只读</option>
+            <option value="admin">admin 管理员</option>
+          </select>
+          <button class="btn-primary" id="adminCreateUser">新建用户</button>
+        </div>
+        <p class="settings-note" style="margin:0 0 8px">鉴权未开启时本页仍可用（本机信任）；开启后只有管理员能操作。</p>
+        <div class="admin-table-wrap"><table class="admin-table" id="adminUserTable"></table></div>
+      </div>
+
+      <div class="admin-panel" id="admin-tokens" hidden>
+        <div class="admin-bar">
+          <button class="btn-outline" id="adminPurgeTokens">清理过期 / 已吊销令牌</button>
+          <span class="admin-who" id="adminTokenWho"></span>
+        </div>
+        <div class="admin-table-wrap"><table class="admin-table" id="adminTokenTable"></table></div>
+      </div>
+
+      <div class="admin-panel" id="admin-audit" hidden>
+        <div class="admin-bar">
+          <input class="field-input" id="adminAuditUser" placeholder="用户（可空）">
+          <select class="field-input" id="adminAuditAction"></select>
+          <input class="field-input" id="adminAuditKeyword" placeholder="关键字（目标/详情）">
+          <select class="field-input" id="adminAuditSince">
+            <option value="">全部时间</option>
+            <option value="1">近 1 小时</option>
+            <option value="24">近 24 小时</option>
+            <option value="168">近 7 天</option>
+          </select>
+          <button class="btn-outline" id="adminAuditSearch">查询</button>
+        </div>
+        <div class="admin-pager" id="adminAuditPager"></div>
+        <div class="admin-table-wrap"><table class="admin-table" id="adminAuditTable"></table></div>
+      </div>
     </div>
   </aside>
 

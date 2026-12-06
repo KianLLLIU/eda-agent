@@ -36,7 +36,9 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import auth as auth_mod
-from . import config, kicad_detect, offline_library, metrics as metrics_mod, workspace as ws
+from . import backup as backup_mod
+from . import config, kicad_detect, limits as limits_mod, offline_library
+from . import metrics as metrics_mod, workspace as ws
 from .agent import (
     generate_design_json,
     apply_revision,
@@ -105,6 +107,21 @@ async def _auth_middleware(request: Request, call_next):
             if not auth_mod.can(user, need):
                 metrics_mod.inc("auth_rejected")
                 return JSONResponse({"detail": "权限不足：需要 %s 角色" % need}, status_code=403)
+    # v3.3 限流：写操作更严；redis 多进程场景要换分布式令牌桶
+    try:
+        ident = (request.state.user or {}).get("username") or _client_ip(request) or "anon"
+        kind = "write" if request.method in ("POST", "PUT", "PATCH", "DELETE") else "read"
+        allowed, remaining, retry = limits_mod.hit(ident, kind)
+        if not allowed:
+            metrics_mod.inc("rate_limited")
+            return JSONResponse({"detail": "请求过于频繁，请 %d 秒后再试" % retry},
+                                status_code=429,
+                                headers={"Retry-After": str(retry),
+                                         "X-RateLimit-Remaining": "0"})
+        request.state.rate_remaining = remaining
+    except Exception:  # noqa: BLE001  限流失败不能挡住正常请求
+        pass
+
     started = time.time()
     response = await call_next(request)
     try:
@@ -293,6 +310,19 @@ def _metric_route(path: str) -> str:
                r"/api/\1/{id}", path or "")
     p = re.sub(r"/share/[^/]+", "/share/{id}", p)
     return p[:80] or "/"
+
+
+def _consume_quota(owner: str) -> dict:
+    """占用一次"生成"配额；用完了抛 429。只读操作不占配额。"""
+    ok, st = limits_mod.consume_design(owner)
+    if not ok:
+        metrics_mod.inc("quota_exceeded")
+        raise HTTPException(
+            status_code=429,
+            detail="今日生成配额已用完（%d 次/天）。明天自动重置，或让管理员调 EDA_AGENT_DAILY_DESIGN_QUOTA。"
+                   % st.get("limit", 0),
+            headers={"Retry-After": "3600"})
+    return st
 
 
 def _client_ip(request: "Request") -> str:
@@ -586,8 +616,9 @@ def build(req: BuildRequest):
 
 
 @app.post("/api/design")
-def design_once(req: GenerateRequest):
+def design_once(req: GenerateRequest, request: Request):
     """一步到位：自然语言 → 完整工程 + 全部报告 + 三维评分 + 实时构图 SVG"""
+    _consume_quota(_owner(request))
     design, mode = generate_design_json(req.requirement, use_llm=req.use_llm, difficulty=req.difficulty)
     result = assemble_result(design, req.requirement, mode, req.difficulty, req.style,
                              expect_chips=req.expect_chips,
@@ -618,6 +649,7 @@ def score_design(req: ScoreRequest):
 @app.post("/api/jobs/submit")
 def job_submit(req: JobSubmitRequest, request: Request):
     """提交异步设计任务；重复需求在幂等窗口内返回同一任务。"""
+    _consume_quota(_owner(request))
     payload = req.model_dump(exclude={"idempotency_key"})
     payload["owner"] = _owner(request)
     job, hit = job_manager.submit(payload, idempotency_key=req.idempotency_key)
@@ -878,6 +910,7 @@ def handle_chat(req: ChatRequest, owner: str = "local"):
         # 其余意图只回消息，由前端执行 action
 
     elif intent == "revise" and has_design:
+        _consume_quota(owner)
         new_design, mode, changes = apply_revision(
             conv.design, message, analysis=analysis, context=conv.context_summary())
         result = assemble_result(new_design, message, mode, req.difficulty, req.style,
@@ -888,6 +921,7 @@ def handle_chat(req: ChatRequest, owner: str = "local"):
         # 用户想改但还没设计 → 转为生成
         analysis = nlu.analyze(message, has_design=False)
         reply_pack = assistant.build_reply(analysis, {**ctx, "has_design": False})
+        _consume_quota(owner)
         design, mode = generate_design_json(
             analysis.get("colloquial_expanded") or message,
             use_llm=req.use_llm, difficulty=req.difficulty,
@@ -901,6 +935,7 @@ def handle_chat(req: ChatRequest, owner: str = "local"):
             pass  # 仍然尝试生成，避免卡住用户
         # v2.8：口语化需求用扩写后的专业描述生成，保留用户原话作为报告里的需求原文
         gen_requirement = analysis.get("colloquial_expanded") or message
+        _consume_quota(owner)
         design, mode = generate_design_json(
             gen_requirement, use_llm=req.use_llm, difficulty=req.difficulty,
             analysis=analysis, context=conv.context_summary())
@@ -1404,6 +1439,85 @@ def app_info():
 
 
 # ---------------------------------------------------------------------------
+# 五、v3.3 工作区备份与恢复
+# ---------------------------------------------------------------------------
+class BackupExportRequest(BaseModel):
+    with_auth: bool = Field(False, description="是否包含账号库（含密码哈希，慎用）")
+    note: str = Field("", description="备注")
+
+
+class BackupImportRequest(BaseModel):
+    path: str | None = Field(None, description="本机 .edabak 路径")
+    base64: str | None = Field(None, description="备份包 base64")
+
+
+@app.get("/api/backup/stats")
+def backup_stats(request: Request):
+    _require(request, "admin")
+    return {"ok": True, **backup_mod.stats()}
+
+
+@app.get("/api/backup/list")
+def backup_list(request: Request):
+    _require(request, "admin")
+    return {"ok": True, "items": backup_mod.list_backups()}
+
+
+@app.post("/api/backup/export")
+def backup_export(req: BackupExportRequest, request: Request):
+    """打包整个工作区（会话 / 项目包 / 分享页 / 知识库 / 设置）。"""
+    _require(request, "admin")
+    info = backup_mod.export_backup(with_auth=req.with_auth, note=req.note)
+    auth_mod.audit(_owner(request), "backup_export", target=info["name"],
+                   detail="auth=%s %dB" % (req.with_auth, info["bytes"]),
+                   ip=_client_ip(request))
+    return {"ok": True, **info}
+
+
+@app.get("/api/backup/download")
+def backup_download(name: str, request: Request):
+    _require(request, "admin")
+    p = backup_mod.bundle_path(name)
+    if not p:
+        raise HTTPException(status_code=404, detail="备份包不存在")
+    return FileResponse(p, filename=os.path.basename(p),
+                        media_type="application/octet-stream")
+
+
+@app.post("/api/backup/import")
+def backup_import(req: BackupImportRequest, request: Request):
+    """恢复备份：先自动存一份当前状态快照，再覆盖；恢复后重新加载会话。"""
+    import base64 as _b64
+
+    _require(request, "admin")
+    raw = None
+    if req.base64:
+        try:
+            raw = _b64.b64decode(req.base64)
+        except Exception as e:  # noqa: BLE001
+            raise HTTPException(status_code=400, detail="base64 解码失败: %s" % e) from e
+    elif req.path:
+        p = str(req.path).strip()
+        if not os.path.isfile(p):
+            raise HTTPException(status_code=400, detail="文件不存在：%s" % p)
+        with open(p, "rb") as f:
+            raw = f.read()
+    if not raw:
+        raise HTTPException(status_code=400, detail="请提供 path 或 base64")
+    try:
+        info = backup_mod.import_backup(raw)
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail="恢复失败: %s" % e) from e
+    try:
+        reloaded = STORE.reload()
+    except Exception:  # noqa: BLE001
+        reloaded = {}
+    auth_mod.audit(_owner(request), "backup_import",
+                   detail="restored=%d" % len(info["restored"]), ip=_client_ip(request))
+    return {"ok": True, "reloaded": reloaded, **info}
+
+
+# ---------------------------------------------------------------------------
 # 六、v3.2 账号与鉴权
 # ---------------------------------------------------------------------------
 # 写操作统一守卫：鉴权开启时，除少数公开入口外一律要 editor 及以上；
@@ -1619,6 +1733,26 @@ def auth_token_revoke(token_id: str, request: Request):
     return {"ok": True}
 
 
+@app.get("/api/limits")
+def limits_view(request: Request):
+    """当前身份的限制用量：滑动窗口 + 当日生成配额。"""
+    user = getattr(request.state, "user", None)
+    who = (user or {}).get("username") or _owner(request)
+    data = limits_mod.summary(who)
+    data["identity"] = who
+    return data
+
+
+@app.post("/api/limits/reset")
+def limits_reset(request: Request, username: str | None = None):
+    """清零当日生成配额（管理员清某人或全部）。"""
+    _require(request, "admin")
+    limits_mod.reset_quota(username)
+    auth_mod.audit(_owner(request), "quota_reset", target=username or "*",
+                   ip=_client_ip(request))
+    return {"ok": True, "reset": username or "all"}
+
+
 @app.get("/api/metrics")
 def metrics_view(request: Request, format: str = "json"):
     """运行指标：默认 JSON（前端健康页），format=prometheus 输出文本格式（接监控）。"""
@@ -1632,10 +1766,32 @@ def metrics_view(request: Request, format: str = "json"):
 
 
 @app.get("/api/audit")
-def audit_query(request: Request, limit: int = 100, username: str | None = None,
-                action: str | None = None):
+def audit_query(request: Request, limit: int = 100, offset: int = 0,
+                username: str | None = None, action: str | None = None,
+                keyword: str | None = None, since_hours: float | None = None):
+    """审计查询（管理员）。支持分页、按用户/动作过滤、关键字与时间窗口。"""
     _require(request, "admin")
-    return {"items": auth_mod.query_audit(limit=limit, username=username, action=action)}
+    since = (time.time() - since_hours * 3600) if since_hours else None
+    items, total = auth_mod.query_audit(limit=limit, username=username, action=action,
+                                        offset=offset, keyword=keyword, since=since,
+                                        with_total=True)
+    return {"items": items, "total": total, "offset": offset, "limit": limit,
+            "actions": auth_mod.audit_actions()}
+
+
+@app.post("/api/auth/tokens/purge")
+def auth_token_purge(request: Request):
+    """清理已过期 / 已吊销的令牌记录（管理员清全库，其他人只清自己的）。"""
+    user = getattr(request.state, "user", None)
+    if auth_mod.enabled() and user is None:
+        raise HTTPException(status_code=401, detail="未登录")
+    if user and user["role"] == "admin":
+        n = auth_mod.purge_tokens(None)
+    else:
+        n = auth_mod.purge_tokens((user or {}).get("username") or _owner(request))
+    auth_mod.audit((user or {}).get("username") or _owner(request), "token_purge",
+                   detail=str(n), ip=_client_ip(request))
+    return {"ok": True, "deleted": n}
 
 
 # ---------------------------------------------------------------------------

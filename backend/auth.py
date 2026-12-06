@@ -341,6 +341,31 @@ def revoke_token_id(username: str, short_id: str) -> bool:
     return False
 
 
+def purge_tokens(username: str | None = None) -> int:
+    """删除已过期或已吊销的令牌记录，返回删除条数。username 为空则全库清理。"""
+    now = time.time()
+    with _connect() as c:
+        if username:
+            user = get_user(username)
+            if not user:
+                return 0
+            cur = c.execute(
+                "DELETE FROM tokens WHERE user_id = ? AND (revoked = 1"
+                " OR (expires_at IS NOT NULL AND expires_at < ?))", (user["id"], now))
+        else:
+            cur = c.execute(
+                "DELETE FROM tokens WHERE revoked = 1"
+                " OR (expires_at IS NOT NULL AND expires_at < ?)", (now,))
+        return int(cur.rowcount or 0)
+
+
+def audit_actions() -> list[str]:
+    """审计动作清单（前端筛选用）。"""
+    with _connect() as c:
+        rows = c.execute("SELECT DISTINCT action FROM audit ORDER BY action").fetchall()
+        return [r["action"] for r in rows]
+
+
 # ---------------------------------------------------------------------------
 # 登录 + 失败节流 + 审计
 # ---------------------------------------------------------------------------
@@ -409,24 +434,42 @@ def audit(username: str, action: str, target: str = "", detail: str = "",
 
 
 def query_audit(limit: int = 100, username: str | None = None,
-                action: str | None = None) -> list[dict]:
+                action: str | None = None, offset: int = 0,
+                keyword: str | None = None, since: float | None = None,
+                with_total: bool = False):
+    """查审计。with_total=True 时返回 (items, total)，供前端分页。"""
     sql = "SELECT * FROM audit"
     where, args = [], []
     if username:
         where.append("username = ?")
         args.append(username)
     if action:
-        where.append("action = ?")
-        args.append(action)
+        where.append("action LIKE ?")
+        args.append(action.replace("*", "%") or "%")
+    if keyword:
+        where.append("(target LIKE ? OR detail LIKE ? OR action LIKE ?)")
+        args.extend(["%" + keyword + "%"] * 3)
+    if since:
+        where.append("ts >= ?")
+        args.append(float(since))
     if where:
         sql += " WHERE " + " AND ".join(where)
-    sql += " ORDER BY id DESC LIMIT ?"
+    total = None
+    if with_total:
+        count_sql = "SELECT COUNT(*) AS n FROM audit"
+        if where:
+            count_sql += " WHERE " + " AND ".join(where)
+        with _connect() as c:
+            total = int(c.execute(count_sql, list(args)).fetchone()["n"])
+    sql += " ORDER BY id DESC LIMIT ? OFFSET ?"
+    params = list(args) + [max(1, min(int(limit or 100), 500)), max(0, int(offset or 0))]
     args.append(max(1, min(int(limit or 100), 1000)))
     with _connect() as c:
-        rows = c.execute(sql, args).fetchall()
-        return [{"id": r["id"], "ts": r["ts"], "username": r["username"],
-                 "action": r["action"], "target": r["target"],
-                 "detail": r["detail"], "ip": r["ip"]} for r in rows]
+        rows = c.execute(sql, params).fetchall()
+        items = [{"id": r["id"], "ts": r["ts"], "username": r["username"],
+                  "action": r["action"], "target": r["target"],
+                  "detail": r["detail"], "ip": r["ip"]} for r in rows]
+    return (items, total) if with_total else items
 
 
 # ---------------------------------------------------------------------------

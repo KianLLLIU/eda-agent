@@ -9,7 +9,7 @@
 #
 #  Outputs:
 #     dist\EDA-Agent.exe                         portable, double-click to run
-#     dist\installer\EDA-Agent-Setup-v3.2.0.exe  real installer (if ISCC found)
+#     dist\installer\EDA-Agent-Setup-v3.3.0.exe  real installer (if ISCC found)
 # ===========================================================================
 
 param(

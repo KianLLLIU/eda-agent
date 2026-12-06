@@ -23,7 +23,7 @@ from .. import config
 from . import nlu
 from . import dialogue
 
-VERSION = "3.2.0"
+VERSION = "3.3.0"
 
 
 def _kb_count() -> int:
@@ -290,6 +290,13 @@ class SessionStore:
 
     def commit(self):
         self._save()
+
+    def reload(self):
+        """v3.3：从磁盘重新载入会话（备份恢复后调用，避免内存里还是旧数据）。"""
+        self._sessions = {}
+        self._current_id = None
+        self._load()
+        return {"sessions": len(self._sessions), "current_id": self._current_id}
 
 
 STORE = SessionStore()
