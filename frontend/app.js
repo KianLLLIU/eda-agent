@@ -17,6 +17,9 @@
     prevResult: null,
     asyncMode: false,
     compareOpen: false,
+    authEnabled: false,
+    authUser: null,
+    authToken: '',
     sessionId: null,
     generating: false,
     capabilities: null,
@@ -51,10 +54,25 @@
     t._timer = setTimeout(function () { t.className = 'toast'; }, 3200);
   }
 
+  // v3.2：令牌存本地，请求自动带 Authorization；401 统一弹登录框
+  function authToken() {
+    try { return localStorage.getItem('eda_token') || ''; } catch (e) { return ''; }
+  }
+
+  function setAuthToken(tok) {
+    try {
+      if (tok) localStorage.setItem('eda_token', tok);
+      else localStorage.removeItem('eda_token');
+    } catch (e) { /* 隐私模式忽略 */ }
+    state.authToken = tok || '';
+  }
+
   async function api(path, opts) {
     opts = opts || {};
     var hdrs = { 'Content-Type': 'application/json' };
-    // v3.1：多用户分账（只分账不鉴权），让后端按使用者隔离会话
+    var tok = authToken();
+    if (tok) hdrs['Authorization'] = 'Bearer ' + tok;
+    // v3.1：多用户分账（只分账不鉴权），鉴权关闭时后端仍认这个头
     try {
       var uu = localStorage.getItem('eda_user');
       if (uu) hdrs['X-EDA-User'] = uu;
@@ -67,6 +85,11 @@
     var r;
     try { r = await fetch(path, init); }
     catch (e) { throw new Error('无法连接本地服务：' + e.message); }
+    if (r.status === 401 && !opts.noAuthPrompt) {
+      setAuthToken('');
+      state.authUser = null;
+      showAuthOverlay('登录已失效，请重新登录');
+    }
     if (!r.ok) {
       var detail = '';
       try { var d = await r.json(); detail = d.detail || ''; } catch (e) { /* ignore */ }
@@ -1164,6 +1187,244 @@
     finally { state.generating = false; $('#sendBtn').disabled = false; }
   }
 
+  /* ---------- v3.2 运行指标 ---------- */
+  function fmtUptime(sec) {
+    sec = Math.round(sec || 0);
+    var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s2 = sec % 60;
+    return h ? (h + ' 小时 ' + m + ' 分') : (m ? (m + ' 分 ' + s2 + ' 秒') : (s2 + ' 秒'));
+  }
+
+  async function loadMetrics() {
+    var el = $('#wsMetrics');
+    if (!el) return;
+    try {
+      var d = await api('/api/metrics');
+      var top = (d.http && d.http.by_route && d.http.by_route['/api/chat']) || null;
+      var jobs = d.jobs || {};
+      var rows = [
+        ['运行时长', fmtUptime(d.uptime_s)],
+        ['HTTP 请求', (d.counters && d.counters.http_requests) || 0],
+        ['/api/chat p95', top ? (top.p95_ms + ' ms / ' + top.count + ' 次') : '暂无'],
+        ['任务队列', (jobs.queued || 0) + ' 排队 · ' + (jobs.running || 0) + ' 运行 · '
+          + (jobs.succeeded || 0) + ' 成功 · ' + (jobs.failed || 0) + ' 失败'],
+        ['大模型', (d.llm.calls || 0) + ' 次 · 失败 ' + (d.llm.errors || 0)
+          + (d.llm.avg_ms ? ' · 均 ' + d.llm.avg_ms + ' ms' : '')],
+        ['评分', d.score.count ? (d.score.count + ' 次 · 均 ' + d.score.avg
+          + ' · A 级占比 ' + Math.round(d.score.grade_a_ratio * 100) + '%') : '暂无'],
+        ['鉴权', d.auth && d.auth.enabled ? ('开启 · ' + d.auth.users + ' 个账号') : '未开启（本机模式）']
+      ];
+      el.innerHTML = rows.map(function (r) {
+        return '<div class="ws-metric"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>';
+      }).join('') + (d.recent_errors && d.recent_errors.length
+        ? '<div class="ws-err">最近错误：' + esc((d.recent_errors[d.recent_errors.length - 1].msg || '').slice(0, 90)) + '</div>'
+        : '');
+    } catch (e) {
+      el.innerHTML = '<div class="empty-drawer">读取失败：' + esc(e.message) + '</div>';
+    }
+  }
+
+  /* ---------- v3.2 账号与登录 ---------- */
+  function authShowMode(mode) {
+    var login = $('#authLoginForm'), boot = $('#authBootstrapForm');
+    if (!login || !boot) return;
+    login.hidden = mode !== 'login';
+    boot.hidden = mode !== 'bootstrap';
+    var sub = $('#authSub');
+    if (sub) sub.textContent = mode === 'bootstrap'
+      ? '首次使用：先创建一个管理员账号'
+      : '登录后继续使用你的设计会话';
+  }
+
+  function showAuthOverlay(msg) {
+    var ov = $('#authOverlay');
+    if (!ov) return;
+    ov.hidden = false;
+    authShowMode(state.authNeedsBootstrap ? 'bootstrap' : 'login');
+    var err = $('#authError');
+    if (err) { err.hidden = !msg; err.textContent = msg || ''; }
+    var note = $('#authModeNote');
+    if (note) note.textContent = state.authEnabled ? '鉴权已开启 · 所有写操作需要令牌' : '鉴权未开启 · 可只用本机模式';
+    var hint = $('#authBootstrapHint');
+    if (hint) hint.hidden = !state.authNeedsBootstrap;
+    var after = $('#authEnableAfter');
+    if (after) after.checked = !state.authEnabled;
+    var ud = $('#authUser');
+    if (ud) { ud.value = localStorage.getItem('eda_last_user') || ''; }
+    setTimeout(function () { (ud && !state.authNeedsBootstrap ? ud : $('#bootUser')).focus(); }, 60);
+  }
+
+  function hideAuthOverlay() {
+    var ov = $('#authOverlay');
+    if (ov) ov.hidden = true;
+  }
+
+  async function refreshAuthStatus() {
+    try {
+      var d = await api('/api/auth/status', { noAuthPrompt: true });
+      state.authEnabled = !!d.enabled;
+      state.authUser = d.user || null;
+      state.authNeedsBootstrap = !!d.needs_bootstrap;
+      state.authUsers = d.users || 0;
+      renderAccount();
+      return d;
+    } catch (e) {
+      state.authEnabled = false;
+      state.authUser = null;
+      renderAccount();
+      return null;
+    }
+  }
+
+  function renderAccount() {
+    var name = $('#wsAccountName'), role = $('#wsAccountRole');
+    if (!name || !role) return;
+    if (state.authUser) {
+      name.textContent = state.authUser.display_name || state.authUser.username;
+      role.textContent = ({ admin: '管理员', editor: '编辑者', viewer: '只读' })[state.authUser.role] || state.authUser.role;
+    } else if (state.authEnabled) {
+      name.textContent = '未登录';
+      role.textContent = '需要登录';
+    } else {
+      name.textContent = '本机模式';
+      role.textContent = '未开启鉴权';
+    }
+    var loginBtn = $('#wsLoginBtn'), logoutBtn = $('#wsLogoutBtn'),
+        pwdBtn = $('#wsPasswordBtn'), toggleBtn = $('#wsAuthToggle');
+    if (loginBtn) loginBtn.textContent = state.authUser ? '切换账号' : '登录';
+    if (logoutBtn) logoutBtn.hidden = !state.authUser;
+    if (pwdBtn) pwdBtn.hidden = !state.authUser;
+    if (toggleBtn) {
+      toggleBtn.hidden = !(state.authUser && state.authUser.role === 'admin') &&
+        !(!state.authEnabled && state.authUsers > 0);
+      toggleBtn.textContent = state.authEnabled ? '关闭鉴权（本机模式）' : '开启鉴权';
+    }
+  }
+
+  async function doLogin(ev) {
+    if (ev) ev.preventDefault();
+    var u = ($('#authUser').value || '').trim();
+    var p = $('#authPass').value || '';
+    var err = $('#authError');
+    if (!u || !p) { if (err) { err.hidden = false; err.textContent = '请输入用户名和密码'; } return; }
+    var btn = $('#authLoginBtn');
+    if (btn) { btn.disabled = true; btn.textContent = '登录中…'; }
+    try {
+      var d = await api('/api/auth/login', { method: 'POST', noAuthPrompt: true,
+        body: { username: u, password: p } });
+      setAuthToken(d.token);
+      try { localStorage.setItem('eda_last_user', u); } catch (e) { /* ignore */ }
+      state.authUser = d.user;
+      // 换人 = 换数据：把上一个账号的会话/设计从内存里清掉，避免串上下文
+      state.sessionId = null; state.design = null; state.result = null; state.prevResult = null;
+      hideAuthOverlay();
+      toast('已登录：' + (d.user.display_name || d.user.username));
+      await afterAuthChange();
+    } catch (e) {
+      if (err) { err.hidden = false; err.textContent = e.message; }
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '登录'; }
+    }
+  }
+
+  async function doBootstrap(ev) {
+    if (ev) ev.preventDefault();
+    var u = ($('#bootUser').value || 'admin').trim();
+    var p = $('#bootPass').value || '';
+    var err = $('#bootError');
+    var btn = $('#bootBtn');
+    if (btn) { btn.disabled = true; btn.textContent = '创建中…'; }
+    try {
+      var d = await api('/api/auth/bootstrap', { method: 'POST', noAuthPrompt: true,
+        body: { username: u, password: p } });
+      setAuthToken(d.token);
+      state.authUser = d.user;
+      if ($('#authEnableAfter').checked) {
+        await api('/api/auth/enable', { method: 'POST', body: { enabled: true }, noAuthPrompt: true });
+      }
+      await refreshAuthStatus();
+      if (d.generated_password) {
+        // 随机密码只显示这一次，让用户先记下来再进
+        var card = $('.auth-card');
+        if (card) {
+          card.innerHTML = '<div class="auth-brand"><span class="auth-logo">EDA</span>'
+            + '<div><h2>管理员已创建</h2><p>请把下面这串密码存到安全的地方</p></div></div>'
+            + '<div class="auth-tip" style="font-family:var(--font-mono);font-size:13px;word-break:break-all">'
+            + esc(d.generated_password) + '</div>'
+            + '<p class="auth-note">同时写入了：<code>' + esc(d.password_file || 'admin_password.txt') + '</code></p>'
+            + '<button class="btn-primary auth-submit" id="authEnterBtn">我已保存，进入</button>';
+          $('#authEnterBtn').onclick = function () { hideAuthOverlay(); location.reload(); };
+          return;
+        }
+      }
+      hideAuthOverlay();
+      toast('管理员已创建并登录');
+      await afterAuthChange();
+    } catch (e) {
+      if (err) { err.hidden = false; err.textContent = e.message; }
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '创建管理员并进入'; }
+    }
+  }
+
+  async function doLogout() {
+    try { await api('/api/auth/logout', { method: 'POST', noAuthPrompt: true }); } catch (e) { /* ignore */ }
+    setAuthToken('');
+    state.authUser = null;
+    state.sessionId = null; state.design = null; state.result = null; state.prevResult = null;
+    renderAccount();
+    clearMessages();
+    toast('已退出登录');
+    if (state.authEnabled) showAuthOverlay('');
+    else location.reload();
+  }
+
+  async function changePassword() {
+    if (!state.authUser) { toast('请先登录', true); return; }
+    var p1 = window.prompt('新密码（至少 8 位，需含字母和数字）');
+    if (!p1) return;
+    var p2 = window.prompt('再输入一次新密码');
+    if (p1 !== p2) { toast('两次输入不一致', true); return; }
+    try {
+      await api('/api/auth/users/' + encodeURIComponent(state.authUser.username) + '/password',
+        { method: 'POST', body: { password: p1 } });
+      toast('密码已修改，请重新登录');
+      setAuthToken('');
+      state.authUser = null;
+      if (state.authEnabled) showAuthOverlay('密码已修改，请用新密码登录');
+    } catch (e) { toast('修改失败：' + e.message, true); }
+  }
+
+  async function toggleAuthEnabled() {
+    var target = !state.authEnabled;
+    if (target && !state.authUsers) { toast('请先创建管理员账号', true); showAuthOverlay(''); return; }
+    if (!target && !window.confirm('关闭鉴权后，本机任何程序都能读写设计数据。确定关闭？')) return;
+    try {
+      await api('/api/auth/enable', { method: 'POST', body: { enabled: target } });
+      toast(target ? '已开启鉴权' : '已关闭鉴权（本机模式）');
+      await refreshAuthStatus();
+      await loadWorkspace();
+    } catch (e) { toast('切换失败：' + e.message, true); }
+  }
+
+  async function afterAuthChange() {
+    await refreshAuthStatus();
+    loadStatus();
+    try {
+      var h = await api('/api/history');
+      var last = h.current_id
+        ? h.sessions.filter(function (x) { return x.id === h.current_id && x.has_design; })[0] : null;
+      if (last) {
+        var d = await api('/api/history/activate', { method: 'POST', body: { session_id: last.id } });
+        state.sessionId = last.id;
+        clearMessages();
+        (d.session.turns || []).slice(-12).forEach(function (t) { addMessage(t.role, t.text, { actions: false }); });
+        if (d.result) { renderResult(d.result); $('#resultPanel').hidden = false; }
+        toast('已恢复上次的设计会话');
+      }
+    } catch (e) { /* 恢复失败不影响使用 */ }
+    if (!$('#workspaceDrawer').hidden) loadWorkspace();
+  }
+
   /* ---------- 工作台：项目包 / 分享 / 同步 ---------- */
   function wsUser() {
     try { return localStorage.getItem('eda_user') || ''; } catch (e) { return ''; }
@@ -1218,6 +1479,7 @@
       if (el) el.innerHTML = wsStatusHtml(st);
       var sh = await api('/api/workspace/shares');
       renderShares(sh.shares);
+      loadMetrics();
     } catch (e) {
       var el2 = $('#wsStatus');
       if (el2) el2.innerHTML = '<span class="bad">读取失败：' + esc(e.message) + '</span>';
@@ -1862,6 +2124,20 @@
     };
     $('#btnApplyJson').onclick = applyJson;
 
+    // v3.2 账号：登录 / 引导 / 改密 / 鉴权开关
+    if ($('#authLoginForm')) $('#authLoginForm').onsubmit = doLogin;
+    if ($('#authBootstrapForm')) $('#authBootstrapForm').onsubmit = doBootstrap;
+    if ($('#authToBootstrap')) $('#authToBootstrap').onclick = function (e) {
+      e.preventDefault(); authShowMode('bootstrap'); $('#bootUser').focus();
+    };
+    if ($('#bootBack')) $('#bootBack').onclick = function (e) {
+      e.preventDefault(); authShowMode('login');
+    };
+    if ($('#wsLoginBtn')) $('#wsLoginBtn').onclick = function () { showAuthOverlay(''); };
+    if ($('#wsLogoutBtn')) $('#wsLogoutBtn').onclick = doLogout;
+    if ($('#wsPasswordBtn')) $('#wsPasswordBtn').onclick = changePassword;
+    if ($('#wsAuthToggle')) $('#wsAuthToggle').onclick = toggleAuthEnabled;
+
     // v3.1 工作台：项目包 / 分享 / 同步
     var wsBtn = $('#btnWorkspace');
     if (wsBtn) wsBtn.onclick = function () { openDrawer('workspaceDrawer'); };
@@ -1884,6 +2160,7 @@
     if ($('#wsExport')) $('#wsExport').onclick = wsExport;
     if ($('#wsShare')) $('#wsShare').onclick = wsShare;
     if ($('#wsImportBtn')) $('#wsImportBtn').onclick = wsImportFile;
+    if ($('#wsMetricsRefresh')) $('#wsMetricsRefresh').onclick = loadMetrics;
     var wsIn = $('#wsImportFile');
     if (wsIn) wsIn.onchange = function () { wsImport(this.files[0]); };
 
@@ -1917,6 +2194,10 @@
     bind();
     initVoice();
     loadStatus();
+
+    // v3.2：先确认登录态，没登录就挡住界面（公开数据仍可在背后加载）
+    await refreshAuthStatus();
+    if (state.authEnabled && !state.authUser) showAuthOverlay('');
 
     try {
       var caps = await api('/api/capabilities');

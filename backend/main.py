@@ -35,7 +35,8 @@ from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse,
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import config, kicad_detect, offline_library, workspace as ws
+from . import auth as auth_mod
+from . import config, kicad_detect, offline_library, metrics as metrics_mod, workspace as ws
 from .agent import (
     generate_design_json,
     apply_revision,
@@ -71,6 +72,52 @@ app.add_middleware(
 
 FRONTEND_DIR = config.FRONTEND_DIR
 STORE = assistant.STORE
+
+# v3.2：每个请求先把 token 解析成用户挂到 request.state.user（关闭鉴权时也可能为空）
+try:
+    auth_mod.init_db()
+except Exception:  # noqa: BLE001  数据库不可用不能挡住服务启动
+    pass
+
+
+@app.middleware("http")
+async def _auth_middleware(request: Request, call_next):
+    """解析令牌 + 写操作守卫。
+
+    两件事必须放在同一个中间件里做：Starlette 的中间件顺序是"先加的外层"，
+    拆成两个中间件时很容易出现"守卫跑在解析之前"，于是带着合法令牌也被判 401。
+    """
+    try:
+        request.state.user = auth_mod.current_user_from_header(request.headers)
+    except Exception:  # noqa: BLE001
+        request.state.user = None
+    if auth_mod.enabled() and request.method in ("POST", "PUT", "PATCH", "DELETE"):
+        path = request.url.path
+        if path.startswith("/api/") and path not in _WRITE_OPEN:
+            user = request.state.user
+            if user is None:
+                return JSONResponse({"detail": "未登录或令牌已失效"}, status_code=401)
+            # 改密接口本人即可（editor），其余账号管理类要 admin
+            if path.endswith("/password"):
+                need = "editor"
+            else:
+                need = "admin" if path.startswith(_WRITE_ADMIN_PREFIX) else "editor"
+            if not auth_mod.can(user, need):
+                metrics_mod.inc("auth_rejected")
+                return JSONResponse({"detail": "权限不足：需要 %s 角色" % need}, status_code=403)
+    started = time.time()
+    response = await call_next(request)
+    try:
+        # 只统计 API 与分享页，静态资源（js/css/字体）不进指标，免得把面板刷满
+        path = request.url.path
+        if path.startswith("/api/") or path.startswith("/share/"):
+            metrics_mod.observe_http(_metric_route(path), response.status_code,
+                                     (time.time() - started) * 1000)
+            if response.status_code == 401:
+                metrics_mod.inc("auth_unauthorized")
+    except Exception:  # noqa: BLE001  指标失败不能影响响应
+        pass
+    return response
 
 
 # ---------------------------------------------------------------------------
@@ -204,10 +251,17 @@ def _slugify(s):
 
 
 def _owner(request: "Request | None") -> str:
-    """多用户骨架：用 X-EDA-User 头区分使用者，缺省走本机用户。
+    """确定当前数据归属人（会话 owner / 项目包 owner）。
 
-    这只是**分账**，不是鉴权 —— 谁都能改这个头。要真多用户请换成登录态 + 数据库。
+    v3.2 起优先级：登录用户 > X-EDA-User 头 > 环境变量 > "local"。
+    鉴权开启时只有登录用户算数 —— 否则改个头就能看别人的设计。
     """
+    try:
+        user = getattr(request.state, "user", None) if request is not None else None
+    except Exception:  # noqa: BLE001
+        user = None
+    if user:
+        return str(user["username"])
     raw = ""
     try:
         if request is not None:
@@ -217,6 +271,35 @@ def _owner(request: "Request | None") -> str:
     raw = raw or os.environ.get("EDA_AGENT_DEFAULT_USER", "") or "local"
     raw = re.sub(r"[^A-Za-z0-9_\-.\u4e00-\u9fa5]", "", str(raw))[:24]
     return raw or "local"
+
+
+def _require(request: "Request", need: str = "editor") -> dict | None:
+    """鉴权守卫：开启时必须登录，且角色不低于 need。
+
+    关闭鉴权时（默认）直接放行，返回 None —— 保持 v3.1 的单机体验不变。
+    """
+    user = getattr(request.state, "user", None)
+    if auth_mod.enabled() and user is None:
+        raise HTTPException(status_code=401, detail="未登录或令牌已失效",
+                            headers={"WWW-Authenticate": "Bearer"})
+    if not auth_mod.can(user, need):
+        raise HTTPException(status_code=403, detail="权限不足：需要 %s 角色" % need)
+    return user
+
+
+def _metric_route(path: str) -> str:
+    """把 /api/jobs/ab12cd 这类动态路径归一成 /api/jobs/{id}，避免指标基数爆炸。"""
+    p = re.sub(r"/api/(jobs|history|library|versions|auth/users|auth/tokens)/[^/]+",
+               r"/api/\1/{id}", path or "")
+    p = re.sub(r"/share/[^/]+", "/share/{id}", p)
+    return p[:80] or "/"
+
+
+def _client_ip(request: "Request") -> str:
+    try:
+        return request.client.host if request.client else ""
+    except Exception:  # noqa: BLE001
+        return ""
 
 
 def _status_dict():
@@ -393,6 +476,11 @@ def assemble_result(design: dict, requirement: str, mode: str,
                                      expect_chips=expect_chips,
                                      expect_features=expect_features)
         ev_md = score_markdown(evaluation)
+        try:
+            metrics_mod.observe_score(evaluation.get("total"))
+            metrics_mod.inc("designs_scored")
+        except Exception:  # noqa: BLE001
+            pass
     except Exception as e:  # noqa: BLE001
         evaluation = {"total": 0, "grade": "E", "grade_label": "评分异常",
                       "summary": "评分失败: %s" % e, "dimensions": {},
@@ -1115,9 +1203,11 @@ def history_activate(req: HistoryActivateRequest):
 
 
 @app.delete("/api/history/{session_id}")
-def history_delete(session_id: str):
+def history_delete(session_id: str, request: Request):
     if not STORE.delete(session_id):
         raise HTTPException(status_code=404, detail="会话不存在")
+    auth_mod.audit(_owner(request), "session_delete", target=session_id,
+                   ip=_client_ip(request))
     return {"ok": True}
 
 
@@ -1314,6 +1404,241 @@ def app_info():
 
 
 # ---------------------------------------------------------------------------
+# 六、v3.2 账号与鉴权
+# ---------------------------------------------------------------------------
+# 写操作统一守卫：鉴权开启时，除少数公开入口外一律要 editor 及以上；
+# 账号管理 / 系统设置 / 同步设置等敏感写操作要 admin。
+_WRITE_OPEN = {"/api/auth/login", "/api/auth/bootstrap", "/api/auth/logout",
+               "/api/auth/enable", "/api/auth/status"}
+_WRITE_ADMIN_PREFIX = ("/api/auth/users", "/api/audit", "/api/settings",
+                       "/api/kicad/config", "/api/workspace/settings")
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(..., description="用户名")
+    password: str = Field(..., description="密码")
+    ttl_days: int | None = Field(None, description="令牌有效期（天），默认 30")
+
+
+class BootstrapRequest(BaseModel):
+    username: str = Field("admin", description="管理员用户名")
+    password: str = Field("", description="留空则随机生成并写入 admin_password.txt")
+
+
+class CreateUserRequest(BaseModel):
+    username: str
+    password: str
+    role: str = Field("editor", description="admin / editor / viewer")
+    display_name: str = Field("")
+
+
+class RoleRequest(BaseModel):
+    role: str = Field(..., description="admin / editor / viewer")
+
+
+class PasswordRequest(BaseModel):
+    password: str
+    username: str | None = Field(None, description="管理员为他人改密时指定；本人改密留空")
+
+
+class DisableRequest(BaseModel):
+    disabled: bool = True
+
+
+class AuthSwitchRequest(BaseModel):
+    enabled: bool
+
+
+@app.get("/api/auth/status")
+def auth_status(request: Request):
+    """鉴权状态：前端据此决定是否弹登录框。公开接口。"""
+    user = getattr(request.state, "user", None)
+    st = auth_mod.status()
+    st["authenticated"] = bool(user)
+    st["user"] = user
+    return st
+
+
+@app.post("/api/auth/bootstrap")
+def auth_bootstrap(req: BootstrapRequest, request: Request):
+    """首次初始化管理员；只在没有任何用户时可用。"""
+    if not auth_mod.needs_bootstrap():
+        raise HTTPException(status_code=400, detail="已存在用户，请直接登录")
+    try:
+        info = auth_mod.bootstrap_admin(req.username or "admin", req.password or "")
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    auth_mod.audit(info["user"]["username"], "bootstrap_http", ip=_client_ip(request))
+    # 初始化后直接发一个令牌，省一次登录
+    tok = auth_mod.issue_token(info["user"]["username"], label="引导签发")
+    return {"ok": True, "user": info["user"], "token": tok["token"],
+            "expires_at": tok["expires_at"], "generated_password": info["password"],
+            "password_file": info["password_file"]}
+
+
+@app.post("/api/auth/login")
+def auth_login(req: LoginRequest, request: Request):
+    try:
+        info = auth_mod.login(req.username, req.password, ip=_client_ip(request),
+                              ttl=(req.ttl_days or 30) * 86400)
+    except ValueError as e:
+        raise HTTPException(status_code=401, detail=str(e)) from e
+    return {"ok": True, "token": info["token"], "expires_at": info["expires_at"],
+            "user": info["user"]}
+
+
+@app.post("/api/auth/logout")
+def auth_logout(request: Request):
+    raw = (request.headers.get("authorization") or "").strip()
+    if raw.lower().startswith("bearer "):
+        raw = raw[7:].strip()
+    ok = auth_mod.revoke_token(raw) if raw else False
+    user = getattr(request.state, "user", None)
+    if user:
+        auth_mod.audit(user["username"], "logout", ip=_client_ip(request))
+    return {"ok": ok}
+
+
+@app.get("/api/auth/me")
+def auth_me(request: Request):
+    user = getattr(request.state, "user", None)
+    return {"authenticated": bool(user), "user": user,
+            "enabled": auth_mod.enabled()}
+
+
+@app.post("/api/auth/enable")
+def auth_enable(req: AuthSwitchRequest, request: Request):
+    """开关鉴权。关闭状态下谁都能开（本机信任）；开启后只有 admin 能改。"""
+    current = getattr(request.state, "user", None)
+    if auth_mod.enabled() and not auth_mod.can(current, "admin"):
+        raise HTTPException(status_code=403, detail="只有管理员能修改鉴权开关")
+    if req.enabled and auth_mod.needs_bootstrap():
+        raise HTTPException(status_code=400, detail="请先创建管理员账号再开启鉴权")
+    auth_mod.set_enabled(req.enabled)
+    who = (current or {}).get("username") or "local"
+    auth_mod.audit(who, "auth_toggle", detail="enabled=%s" % req.enabled,
+                   ip=_client_ip(request))
+    return {"ok": True, "enabled": auth_mod.enabled()}
+
+
+@app.get("/api/auth/users")
+def auth_users(request: Request):
+    _require(request, "admin")
+    return {"users": auth_mod.list_users()}
+
+
+@app.post("/api/auth/users")
+def auth_users_create(req: CreateUserRequest, request: Request):
+    _require(request, "admin")
+    try:
+        user = auth_mod.create_user(req.username, req.password, req.role, req.display_name)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    auth_mod.audit(_owner(request), "user_create", target=user["username"],
+                   detail=user["role"], ip=_client_ip(request))
+    return {"ok": True, "user": user}
+
+
+@app.post("/api/auth/users/{username}/role")
+def auth_user_role(username: str, req: RoleRequest, request: Request):
+    _require(request, "admin")
+    if not auth_mod.get_user(username):
+        raise HTTPException(status_code=404, detail="用户不存在")
+    try:
+        auth_mod.set_role(username, req.role)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    auth_mod.audit(_owner(request), "user_role", target=username, detail=req.role,
+                   ip=_client_ip(request))
+    return {"ok": True, "user": auth_mod.get_user(username)}
+
+
+@app.post("/api/auth/users/{username}/disabled")
+def auth_user_disable(username: str, req: DisableRequest, request: Request):
+    _require(request, "admin")
+    if username == _owner(request) and req.disabled:
+        raise HTTPException(status_code=400, detail="不能禁用自己")
+    if not auth_mod.set_disabled(username, req.disabled):
+        raise HTTPException(status_code=404, detail="用户不存在")
+    auth_mod.audit(_owner(request), "user_disable", target=username,
+                   detail=str(req.disabled), ip=_client_ip(request))
+    return {"ok": True, "user": auth_mod.get_user(username)}
+
+
+@app.post("/api/auth/users/{username}/password")
+def auth_user_password(username: str, req: PasswordRequest, request: Request):
+    """本人改密，或 admin 替他人重置。改密后该用户所有令牌吊销。"""
+    me = getattr(request.state, "user", None)
+    target = req.username or username
+    if auth_mod.enabled():
+        if me is None:
+            raise HTTPException(status_code=401, detail="未登录")
+        if me["username"] != target and me["role"] != "admin":
+            raise HTTPException(status_code=403, detail="只能修改自己的密码")
+    try:
+        ok = auth_mod.set_password(target, req.password)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    if not ok:
+        raise HTTPException(status_code=404, detail="用户不存在")
+    auth_mod.audit((me or {}).get("username") or "local", "password_change",
+                   target=target, ip=_client_ip(request))
+    return {"ok": True, "note": "该用户已有令牌已全部吊销，需要重新登录"}
+
+
+@app.delete("/api/auth/users/{username}")
+def auth_user_delete(username: str, request: Request):
+    _require(request, "admin")
+    if username == _owner(request):
+        raise HTTPException(status_code=400, detail="不能删除自己")
+    if not auth_mod.delete_user(username):
+        raise HTTPException(status_code=404, detail="用户不存在")
+    auth_mod.audit(_owner(request), "user_delete", target=username, ip=_client_ip(request))
+    return {"ok": True}
+
+
+@app.get("/api/auth/tokens")
+def auth_tokens(request: Request):
+    user = getattr(request.state, "user", None)
+    if auth_mod.enabled() and user is None:
+        raise HTTPException(status_code=401, detail="未登录")
+    who = (user or {}).get("username") or _owner(request)
+    return {"username": who, "tokens": auth_mod.list_tokens(who)}
+
+
+@app.delete("/api/auth/tokens/{token_id}")
+def auth_token_revoke(token_id: str, request: Request):
+    user = getattr(request.state, "user", None)
+    if auth_mod.enabled() and user is None:
+        raise HTTPException(status_code=401, detail="未登录")
+    who = (user or {}).get("username") or _owner(request)
+    ok = auth_mod.revoke_token_id(who, token_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail="令牌不存在")
+    auth_mod.audit(who, "token_revoke", target=token_id, ip=_client_ip(request))
+    return {"ok": True}
+
+
+@app.get("/api/metrics")
+def metrics_view(request: Request, format: str = "json"):
+    """运行指标：默认 JSON（前端健康页），format=prometheus 输出文本格式（接监控）。"""
+    if format.lower() in ("prometheus", "prom", "text"):
+        return PlainTextResponse(metrics_mod.prometheus(),
+                                 media_type="text/plain; version=0.0.4; charset=utf-8")
+    data = metrics_mod.snapshot()
+    data["auth"] = {"enabled": auth_mod.enabled(),
+                    "users": auth_mod.user_count()}
+    return data
+
+
+@app.get("/api/audit")
+def audit_query(request: Request, limit: int = 100, username: str | None = None,
+                action: str | None = None):
+    _require(request, "admin")
+    return {"items": auth_mod.query_audit(limit=limit, username=username, action=action)}
+
+
+# ---------------------------------------------------------------------------
 # 六、v3.1 工作空间：项目包 / 分享 / 云同步 / 多用户骨架
 # ---------------------------------------------------------------------------
 class WorkspaceExportRequest(BaseModel):
@@ -1360,7 +1685,10 @@ def workspace_export(req: WorkspaceExportRequest, request: Request):
         raise HTTPException(status_code=404, detail="会话不存在")
     if not conv.design:
         raise HTTPException(status_code=400, detail="该会话还没有设计，先生成一版再导出")
-    return ws.export_bundle(conv, owner=owner)
+    info = ws.export_bundle(conv, owner=owner)
+    auth_mod.audit(owner, "project_export", target=info["name"],
+                   detail="%dB" % info["bytes"], ip=_client_ip(request))
+    return info
 
 
 @app.get("/api/workspace/download")
@@ -1409,6 +1737,7 @@ def workspace_sync(req: WorkspaceSyncRequest, request: Request):
     owner = _owner(request)
     action = (req.action or "push").lower()
     sessions = None
+    auth_mod.audit(owner, "sync", detail=action, ip=_client_ip(request))
     if action == "push":
         if req.session_ids:
             sessions = [STORE.get(sid) for sid in req.session_ids]
@@ -1436,6 +1765,7 @@ def share_create(req: ShareRequest, request: Request):
     if not conv.design:
         raise HTTPException(status_code=400, detail="该会话还没有设计")
     info = ws.create_share(conv, owner=owner)
+    auth_mod.audit(owner, "share_create", target=info["id"], ip=_client_ip(request))
     base = str(request.base_url).rstrip("/")
     info["absolute_url"] = base + info["url"]
     return info

@@ -512,7 +512,21 @@
         「云同步」走两条实现：把包写进你已有的云盘同步目录（OneDrive / 坚果云等），或推到自建 HTTP 端点。
       </p>
 
-      <label class="field-label">当前使用者（X-EDA-User，多人共用一台机器时各存各的）</label>
+      <h3 class="ws-h3" style="margin-top:0">账号</h3>
+      <div class="ws-account" id="wsAccount">
+        <div class="ws-account-main">
+          <b id="wsAccountName">本机模式</b>
+          <span class="ws-account-role" id="wsAccountRole">未开启鉴权</span>
+        </div>
+        <div class="ws-actions" style="margin-top:8px">
+          <button class="btn-outline" id="wsLoginBtn">登录 / 切换账号</button>
+          <button class="btn-outline" id="wsLogoutBtn" hidden>退出登录</button>
+          <button class="btn-outline" id="wsPasswordBtn" hidden>修改密码</button>
+          <button class="btn-outline" id="wsAuthToggle" hidden>开启鉴权</button>
+        </div>
+      </div>
+
+      <label class="field-label" style="margin-top:14px">当前使用者（X-EDA-User，多人共用一台机器时各存各的）</label>
       <div class="ws-row">
         <input class="field-input" id="wsUser" placeholder="例如 alice" autocomplete="off">
         <button class="btn-outline" id="wsUserSave">保存</button>
@@ -535,7 +549,11 @@
         <label class="field-label">端点基地址</label>
         <input class="field-input" id="wsBaseUrl" placeholder="https://box.example.com/eda" autocomplete="off">
         <label class="field-label">Bearer Token</label>
-        <input class="field-input" id="wsToken" type="password" placeholder="可留空" autocomplete="off">
+        <input class="field-input" id="wsToken" type="password" placeholder="与 EDA_SYNC_TOKEN 一致" autocomplete="off">
+        <p class="settings-note">
+          端点可用本仓库自带的同步服务：<code>python -m backend.sync_server --port 9000 --dir ./sync-data</code>，
+          或 <code>docker compose -f docker/docker-compose.yml up sync</code>。鉴权令牌走环境变量 EDA_SYNC_TOKEN。
+        </p>
       </div>
 
       <label class="check-row" style="margin-top:10px">
@@ -560,6 +578,13 @@
 
       <h3 class="ws-h3">分享记录</h3>
       <div class="ws-list" id="wsShares"><div class="empty-drawer">暂无</div></div>
+
+      <h3 class="ws-h3">运行状态 <button class="text-btn" id="wsMetricsRefresh">刷新</button></h3>
+      <div class="ws-metrics" id="wsMetrics"><div class="empty-drawer">加载中…</div></div>
+      <p class="settings-note">
+        指标只统计本进程（uvicorn 多 worker 时每个进程各算一份）；Prometheus 文本见
+        <code>/api/metrics?format=prometheus</code>。
+      </p>
     </div>
   </aside>
 
@@ -570,6 +595,49 @@
     </div>
     <div class="drawer-body" id="helpBody"></div>
   </aside>
+
+  <!-- v3.2 登录遮罩：鉴权开启且未登录时覆盖全屏 -->
+  <div class="auth-overlay" id="authOverlay" hidden>
+    <div class="auth-card">
+      <div class="auth-brand">
+        <span class="auth-logo">EDA</span>
+        <div>
+          <h2>EDA Agent</h2>
+          <p id="authSub">登录后继续使用你的设计会话</p>
+        </div>
+      </div>
+
+      <!-- 登录表单 -->
+      <form class="auth-form" id="authLoginForm" autocomplete="on">
+        <label class="field-label">用户名</label>
+        <input class="field-input" id="authUser" name="username" autocomplete="username" placeholder="例如 admin">
+        <label class="field-label">密码</label>
+        <input class="field-input" id="authPass" name="password" type="password" autocomplete="current-password" placeholder="至少 8 位，含字母和数字">
+        <div class="auth-error" id="authError" hidden></div>
+        <button class="btn-primary auth-submit" id="authLoginBtn" type="submit">登录</button>
+        <p class="auth-note" id="authBootstrapHint" hidden>
+          首次使用：<a href="#" id="authToBootstrap">创建管理员账号 →</a>
+        </p>
+      </form>
+
+      <!-- 首次引导：创建管理员 -->
+      <form class="auth-form" id="authBootstrapForm" hidden>
+        <p class="auth-tip">这台机器还没有任何账号。创建管理员后即可开启登录鉴权（也可留空密码让系统随机生成）。</p>
+        <label class="field-label">管理员用户名</label>
+        <input class="field-input" id="bootUser" value="admin" autocomplete="username">
+        <label class="field-label">密码（可留空自动生成）</label>
+        <input class="field-input" id="bootPass" type="password" placeholder="留空则随机生成并写入文件" autocomplete="new-password">
+        <div class="auth-error" id="bootError" hidden></div>
+        <button class="btn-primary auth-submit" id="bootBtn" type="submit">创建管理员并进入</button>
+        <p class="auth-note"><a href="#" id="bootBack">← 返回登录</a></p>
+      </form>
+
+      <div class="auth-foot">
+        <label class="check-row"><input type="checkbox" id="authEnableAfter"><span>登录成功后开启鉴权（保护接口）</span></label>
+        <span class="auth-mode" id="authModeNote"></span>
+      </div>
+    </div>
+  </div>
 
   <div class="toast" id="toast"></div>
 
