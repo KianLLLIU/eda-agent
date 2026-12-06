@@ -1733,6 +1733,20 @@ def auth_token_revoke(token_id: str, request: Request):
     return {"ok": True}
 
 
+@app.get("/api/local-model")
+def local_model_status():
+    """本地小模型状态（v3.4）：是否启用、后端类型、adapter 路径、阈值、加载/错误信息。
+
+    前端「运行状态」与运维排查都用它 —— 模型没加载成功时这里能看到具体原因，
+    而不是只能从"效果好像不对"反推。
+    """
+    from .agent.local_model import local_router
+    st = local_router.status()
+    st["enabled_env"] = os.environ.get("EDA_AGENT_USE_LOCAL_MODEL", "")
+    st["base_dir"] = os.environ.get("EDA_AGENT_LOCAL_BASE", "")
+    return st
+
+
 @app.get("/api/limits")
 def limits_view(request: Request):
     """当前身份的限制用量：滑动窗口 + 当日生成配额。"""

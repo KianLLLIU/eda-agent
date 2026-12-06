@@ -1,8 +1,8 @@
 {
   "cases": 132,
   "samples": 447,
-  "train": 405,
-  "eval": 42,
+  "train": 402,
+  "eval": 45,
   "by_task": {
     "extract_chips": 132,
     "classify_features": 183,

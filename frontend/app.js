@@ -1513,6 +1513,13 @@
         ['鉴权', d.auth && d.auth.enabled ? ('开启 · ' + d.auth.users + ' 个账号') : '未开启（本机模式）']
       ];
       try {
+        var lmStat = await api('/api/local-model');
+        rows.push(['本地小模型', lmStat.enabled
+          ? (lmStat.loaded ? ('已加载 · ' + lmStat.backend + ' · 阈值 ' + lmStat.threshold)
+                           : ('已启用但未加载' + (lmStat.error ? '：' + lmStat.error : '')))
+          : '未启用（走云端/离线模板）']);
+      } catch (e) { /* ignore */ }
+      try {
         var lim = await api('/api/limits');
         if (lim.config) {
           rows.push(['限流（本分钟）', '读 ' + (lim.read ? lim.read.used + '/' + lim.read.limit : '—')
