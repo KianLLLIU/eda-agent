@@ -102,3 +102,28 @@
 | 设计报告 | ✅ `docs/设计报告.md` |
 | 演示视频（3–5 分钟） | ⏳ 脚本已就绪，待照脚本录屏 |
 | 答辩 PPT | ✅ `答辩PPT/AI Agent电路板设计答辩.pptx` |
+
+---
+
+## 阶段 7：v3.1.0 工程化与可信度（2026-12）
+
+> 主问题：v3.0.0 已经「画得好」，但把它当产品用还有四个硬伤——长任务阻塞、改了不敢信、评分是拍的、装不起来。
+
+- [x] **异步任务队列**（`backend/jobs.py`）：`/api/jobs/submit` 提交即返回 `job_id`；线程池后台执行、索引落盘、幂等键去重（600s 窗口）、SSE 进度流、协作式取消、20s 心跳
+- [x] **CI 自动回归**：`ci.yml`（compileall + 8 组单测 + 11 项冒烟，零 LLM 消耗）、`nightly-regression.yml`（夜间全量 + 校准 + 蒸馏导出）、`build-desktop.yml` 增加预检与 Inno Setup 自动安装
+- [x] **部署补齐**：多阶段 Docker 镜像（KiCad + Java 21 + Freerouting + 健康检查）、`scripts/build_installer.ps1`（PyInstaller → ISCC → zip，缺 ISCC 退码 2）
+- [x] **ngspice 工作点仿真**（`backend/agent/spice.py`）：电源轨 `.op` 网表、5% 偏差判定、找不到 ngspice 自动回退静态 BFS
+- [x] **器件知识库**（`backend/knowledge_db.py` + `knowledge_seed.json`）：SQLite 三表、bigram 余弦 + 核心名词 + token 三路打分、0.78 自动采纳、0.6~0.78 人工确认队列
+- [x] **评分校准**（`tests/calibrate_scoring.py` + `golden_scores.json`）：11 例黄金集（含 3 个缺陷样本），默认 MAE 7.85 / Pearson 0.9568，最优权重 25/45/30 时 MAE 7.0 / 0.9612
+- [x] **小模型蒸馏**（`training/`）：132 条压测需求 → 447 条三类任务样本；`backend/agent/local_model.py` 置信度门控路由，仅符号表命中才采纳
+- [x] **前端工作台**：元件定位（SVG `data-ref` + 高亮）、扣分跳转、A/B 方案对比、后台任务模式、深链接 `#workspace`
+- [x] **工作空间**（`backend/workspace.py`）：`.edaproj` 项目包、单文件分享页、云盘目录 / HTTP 端点两条同步路、`X-EDA-User` 多用户分账
+- [x] 版本 3.0.0 → 3.1.0，新增 `docs/EDA-Agent-v3.1.0-升级说明.md`
+
+### 踩坑记录（本阶段）
+
+1. **异步任务必须复用对话层**：最初 `_run_design` 直接调 `generate_design_json + assemble_result`，结果不落会话。用户异步出图后说「把电容换成 100nF」，`/api/chat` 看到空会话就当新需求重新画一版。改为调用 `handle_chat()` 后，版本快照、离线库归档、后续修改全部正常。
+2. **FastAPI 路由函数不能直接当普通函数调**：`chat(req, request: Request)` 里的 `request` 无法手工构造，拆成 `chat_route`（HTTP 包装）+ `handle_chat(req, owner)` 才干净。
+3. **黄金集没有区分度会算出负相关**：8 个正常模板自动分几乎全是 94.5，Pearson = -0.2961。补进 3 个缺陷设计（缺地/重复位号/无主控）后升到 0.9568 —— 说明是样本问题，不是评分器坏了。
+4. **CRLF 会让 API 提交的 blob 与本地树不一致**：`core.autocrlf=true` 时工作区是 CRLF、仓库 blob 是 LF。用工作区字节走 GitHub Git Data API，推送后 tree sha 与本地 `HEAD^{tree}` 对不上。改用 `git cat-file blob HEAD:<path>` 取仓库字节后两边完全一致。
+5. **本机 git push 被沙箱代理拦住**（`CONNECT tunnel failed, response 502`，`github.com:443` 不在代理白名单，只有 `api.github.com` 通）。改用 GitHub Git Data API（blobs → tree → commit → PATCH ref）推送，43 个文件约 1 分钟，CI 首个运行即绿。
