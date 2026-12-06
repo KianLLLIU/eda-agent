@@ -65,14 +65,29 @@ class LLMClient:
         return "none"
 
     def chat(self, messages, temperature=0.2, json_mode=True, retries=2):
-        """调用 chat.completions，返回文本内容。json_mode 时要求模型返回 JSON。"""
-        if self.workbuddy_ready:
-            return self._chat_workbuddy(messages, temperature, json_mode)
-        if self.api_key:
-            return self._chat_custom(messages, temperature, json_mode)
-        if self.free_enabled:
-            return self._chat_free(messages, temperature, json_mode, retries)
-        raise LLMError("未配置 LLM（可在「设置」中切换 WorkBuddy / 自定义 Key / 免费在线）")
+        """调用 chat.completions，返回文本内容。json_mode 时要求模型返回 JSON。
+
+        v3.2：所有通道统一打点（调用数 / 失败数 / 耗时），/api/metrics 能看到
+        「今天大模型调了几次、失败几次、平均多久」——否则线上慢到底慢在哪全靠猜。
+        """
+        import time as _t
+        from .. import metrics as _m
+
+        t0 = _t.time()
+        try:
+            if self.workbuddy_ready:
+                out = self._chat_workbuddy(messages, temperature, json_mode)
+            elif self.api_key:
+                out = self._chat_custom(messages, temperature, json_mode)
+            elif self.free_enabled:
+                out = self._chat_free(messages, temperature, json_mode, retries)
+            else:
+                raise LLMError("未配置 LLM（可在「设置」中切换 WorkBuddy / 自定义 Key / 免费在线）")
+        except Exception as e:  # noqa: BLE001
+            _m.observe_llm(False, (_t.time() - t0) * 1000, "%s: %s" % (type(e).__name__, e))
+            raise
+        _m.observe_llm(True, (_t.time() - t0) * 1000)
+        return out
 
     def chat_json(self, messages, temperature=0.1, retries=2, json_mode=True):
         """调用 LLM 并要求返回 JSON 文本。

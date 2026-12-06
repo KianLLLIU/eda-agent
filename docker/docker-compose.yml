@@ -7,7 +7,7 @@ services:
         # 设为 0 可构建不含 KiCad 的精简镜像（跳过 ERC/DRC）
         INSTALL_KICAD: "1"
         FREEROUTING_VERSION: "2.5.0"
-    image: eda-agent:3.1
+    image: eda-agent:3.2
     container_name: eda-agent
     ports:
       - "8000:8000"
@@ -15,6 +15,8 @@ services:
       EDA_AGENT_OUTPUT: /app/output
       EDA_AGENT_DATA: /app/data
       EDA_AGENT_JOB_WORKERS: "2"
+      # v3.2：开启登录鉴权（首次启动后到 /#workspace 里创建管理员）
+      EDA_AGENT_AUTH: ${EDA_AGENT_AUTH:-1}
       # 可选：配置 LLM（不配则走离线模板）
       # - EDA_AGENT_API_KEY=your_key_here
       # - EDA_AGENT_BASE_URL=https://api.deepseek.com/v1
@@ -29,3 +31,34 @@ services:
       retries: 3
       start_period: 30s
     restart: unless-stopped
+
+  # v3.2：项目包同步端点（团队共享设计用）
+  # 单独跑很轻：不需要 KiCad，只要 fastapi + uvicorn。
+  # 用法：工作台 → 同步方式选「HTTP 端点」→ 地址 http://<host>:9000/eda → 令牌同上
+  sync:
+    image: python:3.11-slim
+    container_name: eda-agent-sync
+    working_dir: /app
+    command: >
+      sh -c "pip install --no-cache-dir fastapi==0.115.6 uvicorn==0.34.0 >/dev/null 2>&1 &&
+             python -m backend.sync_server --port 9000 --dir /data"
+    environment:
+      EDA_SYNC_TOKEN: ${EDA_SYNC_TOKEN:-change-me-please}
+      EDA_SYNC_DIR: /data
+      EDA_SYNC_MAX_MB: "32"
+      PYTHONPATH: /app
+    ports:
+      - "9000:9000"
+    volumes:
+      - ..:/app
+      - sync-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:9000/health', timeout=3).status == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
+
+volumes:
+  sync-data:

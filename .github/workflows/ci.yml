@@ -50,6 +50,9 @@ jobs:
 
       - name: Workspace / sync / multi-user tests
         run: python tests/test_workspace.py
+        run: python tests/test_auth.py
+        run: python tests/test_sync_server.py
+        run: python tests/test_metrics.py
 
       - name: Offline smoke
         run: python tests/ci_smoke.py
