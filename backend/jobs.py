@@ -362,6 +362,7 @@ class JobManager:
                 project_name=p.get("project_name"),
                 use_llm=p.get("use_llm"),
                 force_new=bool(p.get("force_new")),
+                quota_prepaid=bool(p.get("quota_prepaid")),
             ), owner=p.get("owner") or "local")
         finally:
             stop.set()

@@ -69,6 +69,9 @@ jobs:
       - name: Report export tests
         run: python tests/test_report.py
 
+      - name: Batch budget / resume tests
+        run: python tests/test_batch_budget.py
+
       - name: Rate limit / quota unit tests
         run: python tests/test_limits.py
 

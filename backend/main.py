@@ -203,6 +203,8 @@ class ChatRequest(BaseModel):
     project_name: str | None = Field(None)
     use_llm: bool | None = Field(None)
     force_new: bool = Field(False, description="强制新建会话")
+    # v3.6：配额已在入口（任务提交 / 批量提交）扣过，生成分支不再重复扣
+    quota_prepaid: bool = Field(False, description="配额是否已预扣（内部用）")
 
 
 class TemplateRequest(BaseModel):
@@ -655,6 +657,7 @@ def job_submit(req: JobSubmitRequest, request: Request):
     _consume_quota(_owner(request))
     payload = req.model_dump(exclude={"idempotency_key"})
     payload["owner"] = _owner(request)
+    payload["quota_prepaid"] = True      # 入口已扣，避免生成分支再扣一次
     job, hit = job_manager.submit(payload, idempotency_key=req.idempotency_key)
     return {"ok": True, "job_id": job.id, "idempotent_hit": hit, "job": job.summary()}
 
@@ -913,7 +916,8 @@ def handle_chat(req: ChatRequest, owner: str = "local"):
         # 其余意图只回消息，由前端执行 action
 
     elif intent == "revise" and has_design:
-        _consume_quota(owner)
+        if not req.quota_prepaid:
+            _consume_quota(owner)
         new_design, mode, changes = apply_revision(
             conv.design, message, analysis=analysis, context=conv.context_summary())
         result = assemble_result(new_design, message, mode, req.difficulty, req.style,
@@ -924,7 +928,8 @@ def handle_chat(req: ChatRequest, owner: str = "local"):
         # 用户想改但还没设计 → 转为生成
         analysis = nlu.analyze(message, has_design=False)
         reply_pack = assistant.build_reply(analysis, {**ctx, "has_design": False})
-        _consume_quota(owner)
+        if not req.quota_prepaid:
+            _consume_quota(owner)
         design, mode = generate_design_json(
             analysis.get("colloquial_expanded") or message,
             use_llm=req.use_llm, difficulty=req.difficulty,
@@ -938,7 +943,8 @@ def handle_chat(req: ChatRequest, owner: str = "local"):
             pass  # 仍然尝试生成，避免卡住用户
         # v2.8：口语化需求用扩写后的专业描述生成，保留用户原话作为报告里的需求原文
         gen_requirement = analysis.get("colloquial_expanded") or message
-        _consume_quota(owner)
+        if not req.quota_prepaid:
+            _consume_quota(owner)
         design, mode = generate_design_json(
             gen_requirement, use_llm=req.use_llm, difficulty=req.difficulty,
             analysis=analysis, context=conv.context_summary())
@@ -1526,6 +1532,7 @@ class BatchSubmitRequest(BaseModel):
     style: str = Field("classic")
     use_llm: bool | None = Field(None)
     project_prefix: str = Field("batch", description="工程名前缀，实际为 prefix_01 …")
+    budget: int | None = Field(None, description="本批最多跑几条；空则按剩余配额")
 
 
 @app.post("/api/batch/submit")
@@ -1539,11 +1546,12 @@ def batch_submit(req: BatchSubmitRequest, request: Request):
     try:
         info = batch_mod.create_batch(reqs, owner, difficulty=req.difficulty,
                                       style=req.style, use_llm=req.use_llm,
-                                      project_prefix=req.project_prefix or "batch")
+                                      project_prefix=req.project_prefix or "batch",
+                                      budget=req.budget)
     except ValueError as e:
         metrics_mod.inc("batch_rejected")
-        raise HTTPException(status_code=429 if "配额" in str(e) else 400,
-                            detail=str(e)) from e
+        code = 429 if ("配额" in str(e) or "预算" in str(e)) else 400
+        raise HTTPException(status_code=code, detail=str(e)) from e
     metrics_mod.inc("batch_submitted")
     auth_mod.audit(owner, "batch_submit", target=info["id"],
                    detail="%d 条" % info["total"], ip=_client_ip(request))
@@ -1557,6 +1565,36 @@ def batch_list(request: Request, limit: int = 10):
     user = getattr(request.state, "user", None)
     who = None if (user and user.get("role") == "admin") else owner
     return {"ok": True, "batches": batch_mod.list_batches(who, limit)}
+
+
+@app.get("/api/batch/{batch_id}/budget")
+def batch_budget(batch_id: str):
+    """本批预算：reserved（预扣）/ refunded（失败返还）/ consumed（净消耗）。"""
+    info = batch_mod.budget_view(batch_id)
+    if not info:
+        raise HTTPException(status_code=404, detail="批量任务不存在")
+    return {"ok": True, **info}
+
+
+class BatchRetryRequest(BaseModel):
+    which: str = Field("failed", description="failed / pending / all")
+    indexes: list[int] | None = Field(None, description="精确指定条目序号")
+
+
+@app.post("/api/batch/{batch_id}/retry")
+def batch_retry(batch_id: str, req: BatchRetryRequest, request: Request):
+    """断点续跑：只补失败/取消的条目，生成子批次（parent 指回原批次）。"""
+    _require(request, "editor")
+    try:
+        info = batch_mod.retry_batch(batch_id, which=req.which, indexes=req.indexes)
+    except ValueError as e:
+        msg = str(e)
+        code = 429 if "配额" in msg or "预算" in msg else 400
+        raise HTTPException(status_code=code, detail=msg) from e
+    auth_mod.audit(_owner(request), "batch_retry", target=batch_id,
+                   detail="%s -> %s" % (info["id"], info["total"]),
+                   ip=_client_ip(request))
+    return {"ok": True, **info}
 
 
 @app.get("/api/batch/{batch_id}")

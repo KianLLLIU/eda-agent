@@ -841,3 +841,10 @@ html[data-theme="dark"] .schematic-stage { background: #111714; }
   width: auto; flex: 0 0 auto; margin-top: 0; padding: 0 18px; height: 36px;
 }
 #batchDrawer .ws-actions .btn-outline { height: 36px; }
+
+/* v3.6 批量预算 */
+.batch-budget-row { display: flex; align-items: center; gap: 10px; margin: 6px 0 4px; flex-wrap: wrap; }
+.batch-budget-row .field-input { height: 32px; font-size: 12px; }
+.batch-budget-hint { font-size: 10.5px; color: var(--text-faint); }
+.batch-budget-line { margin-top: 6px; font-size: 11px; color: var(--text-dim); }
+.batch-budget-line b { font-family: var(--font-mono); color: var(--text); }

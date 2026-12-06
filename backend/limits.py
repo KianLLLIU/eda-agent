@@ -139,6 +139,28 @@ def consume_design(owner: str) -> tuple[bool, dict]:
                   "remaining": _DAILY_QUOTA - used - 1, "date": data["date"]}
 
 
+def refund_design(owner: str, n: int = 1) -> dict:
+    """返还生成配额（v3.6）。
+
+    为什么要返还：批量里一条失败（超时、LLM 报错、被取消）不该占用户额度 ——
+    否则用户会「因为系统失败而被扣次数」，这是最容易被投诉的行为。
+    只减不增，最低到 0。
+    """
+    if _DAILY_QUOTA <= 0:
+        return {"limit": 0, "used": 0, "remaining": 10 ** 9, "date": _today()}
+    with _LOCK:
+        data = _load_quotas()
+        used = int(data["counts"].get(owner, 0))
+        new_used = max(0, used - max(0, int(n)))
+        if new_used:
+            data["counts"][owner] = new_used
+        else:
+            data["counts"].pop(owner, None)
+        _save_quotas(data)
+    return {"limit": _DAILY_QUOTA, "used": new_used,
+            "remaining": _DAILY_QUOTA - new_used, "date": data["date"]}
+
+
 def reset_quota(owner: str | None = None) -> None:
     """管理员用：清空某人（或全部）的当日配额。"""
     with _LOCK:
