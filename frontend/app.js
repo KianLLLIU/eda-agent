@@ -1343,8 +1343,11 @@
     var btn = $('#batchSubmit');
     if (btn) { btn.disabled = true; btn.textContent = '提交中…'; }
     try {
+      var budgetEl = $('#batchBudget');
+      var budget = budgetEl && budgetEl.value ? parseInt(budgetEl.value, 10) : null;
       var d = await api('/api/batch/submit', { method: 'POST', body: {
-        text: text, difficulty: state.difficulty, style: state.style
+        text: text, difficulty: state.difficulty, style: state.style,
+        budget: (budget && budget > 0) ? budget : null
       } });
       batchState.id = d.id;
       toast('已提交 ' + d.total + ' 条，后台排队生成');
@@ -1395,6 +1398,31 @@
     }
     var cancelBtn = $('#batchCancel'), expBtn = $('#batchExport'), repBtn = $('#batchReport');
     if (repBtn) repBtn.hidden = !(d.succeeded > 0);
+
+    // v3.6 预算与续跑
+    var retryBtn = $('#batchRetry'), parentBtn = $('#batchParent');
+    if (retryBtn) retryBtn.hidden = !(d.failed > 0);
+    if (parentBtn) {
+      parentBtn.hidden = !d.parent;
+      parentBtn.onclick = function () { if (d.parent) showBatch(d.parent); };
+      parentBtn.textContent = '↑ 回到上一批';
+    }
+    var bLine = $('#batchBudgetLine');
+    if (!bLine) {
+      bLine = document.createElement('div');
+      bLine.id = 'batchBudgetLine';
+      bLine.className = 'batch-budget-line';
+      var anchorEl = $('#batchSummary');
+      if (anchorEl && anchorEl.parentNode) anchorEl.parentNode.insertBefore(bLine, anchorEl.nextSibling);
+    }
+    if (d.budget) {
+      bLine.innerHTML = '本批预算 <b>' + d.budget.cap + '</b> 条 · 预扣 <b>' + d.budget.reserved
+        + '</b> · 已退还 <b>' + d.budget.refunded + '</b> · 净消耗 <b>' + d.budget.consumed + '</b>'
+        + (d.parent ? ' · 续跑自 <b>' + esc(d.parent) + '</b>' : '');
+      bLine.hidden = false;
+    } else {
+      bLine.hidden = true;
+    }
     if (cancelBtn) cancelBtn.hidden = !(d.queued + d.running + (d.total - d.finished) > 0);
     if (expBtn) expBtn.hidden = !(d.succeeded > 0);
   }
@@ -1409,6 +1437,24 @@
         batchState.timer = setTimeout(function () { showBatch(bid); }, 2000);
       }
     } catch (e) { toast('读取批量进度失败：' + e.message, true); }
+  }
+
+  async function retryFailed() {
+    if (!batchState.id) return;
+    var btn = $('#batchRetry');
+    if (btn) { btn.disabled = true; btn.textContent = '重跑中…'; }
+    try {
+      var d = await api('/api/batch/' + batchState.id + '/retry', { method: 'POST',
+        body: { which: 'failed' } });
+      toast('已重跑 ' + d.total + ' 条（子批次 ' + d.id + '）');
+      showBatch(d.id);
+      loadBatchHistory();
+      loadBatchQuota();
+    } catch (e) {
+      toast('重跑失败：' + e.message, true);
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '↻ 重试失败项'; }
+    }
   }
 
   async function cancelBatch() {
@@ -2606,6 +2652,7 @@
     if ($('#batchCancel')) $('#batchCancel').onclick = cancelBatch;
     if ($('#batchExport')) $('#batchExport').onclick = exportBatch;
     if ($('#batchReport')) $('#batchReport').onclick = exportBatchReport;
+    if ($('#batchRetry')) $('#batchRetry').onclick = retryFailed;
     if ($('#btnReport')) $('#btnReport').onclick = exportReport;
     if ($('#batchRefresh')) $('#batchRefresh').onclick = function () {
       if (batchState.id) showBatch(batchState.id); else loadBatchHistory();

@@ -78,19 +78,31 @@ def parse_requirements(text: str = "", items: list[str] | None = None) -> list[s
 
 def create_batch(requirements: list[str], owner: str, difficulty: str = "intermediate",
                  style: str = "classic", use_llm: bool | None = None,
-                 project_prefix: str = "batch") -> dict:
-    """建批量任务。返回批量摘要；额度不足抛 ValueError。"""
+                 project_prefix: str = "batch", budget: int | None = None,
+                 parent: str = "", require_ids: list[int] | None = None,
+                 project_names: list[str] | None = None) -> dict:
+    """建批量任务。返回批量摘要；额度不足 / 超预算抛 ValueError。
+
+    v3.6 的「按批预算」：
+      · budget 是本批最多跑几条（默认 = 剩余配额）；
+      · 提交前按 **min(条数, budget)** 一次性预扣配额，扣不动就整单拒绝；
+      · 哪条失败/取消，事后由 summary() 惰性返还（见 _reconcile_refunds）。
+    """
     reqs = [r for r in requirements if r.strip()]
     if not reqs:
         raise ValueError("没有可执行的需求")
     if len(reqs) > MAX_ITEMS:
         raise ValueError("单批最多 %d 条，当前 %d 条" % (MAX_ITEMS, len(reqs)))
 
-    # 1) 先看余额，不够整单拒绝
     st = limits.quota_status(owner)
-    if st["limit"] > 0 and st["remaining"] < len(reqs):
-        raise ValueError("今日生成配额不足：还需要 %d 次，仅剩 %d 次（每天 %d 次）"
-                         % (len(reqs), st["remaining"], st["limit"]))
+    remaining = st["remaining"] if st["limit"] > 0 else 10 ** 9
+    cap = MAX_ITEMS if budget is None else max(1, min(int(budget), MAX_ITEMS))
+    allowed = min(len(reqs), cap, remaining)
+    if allowed < len(reqs):
+        if remaining < min(len(reqs), cap):
+            raise ValueError("今日生成配额不足：本批需要 %d 次，仅剩 %d 次（每天 %d 次）"
+                             % (min(len(reqs), cap), remaining, st["limit"]))
+        raise ValueError("超出批次预算：本批 %d 条，预算上限 %d 条" % (len(reqs), cap))
 
     bid = "b" + uuid.uuid4().hex[:11]
     items = []
@@ -102,8 +114,10 @@ def create_batch(requirements: list[str], owner: str, difficulty: str = "interme
         job, hit = job_manager.submit(
             {"requirement": req, "difficulty": difficulty, "style": style,
              "use_llm": use_llm, "owner": owner,
-             "project_name": "%s_%02d" % (project_prefix, idx),
-             "force_new": True, "batch_id": bid},
+             "project_name": ((project_names or [])[idx - 1]
+                              if project_names and idx - 1 < len(project_names)
+                              else "%s_%02d" % (project_prefix, idx)),
+             "force_new": True, "batch_id": bid, "quota_prepaid": True},
             kind="design")
         items.append({"index": idx, "requirement": req, "job_id": job.id,
                       "idempotent": bool(hit)})
@@ -111,6 +125,8 @@ def create_batch(requirements: list[str], owner: str, difficulty: str = "interme
     rec = {"id": bid, "owner": owner, "created_at": time.time(),
            "options": {"difficulty": difficulty, "style": style, "use_llm": use_llm,
                        "project_prefix": project_prefix},
+           "budget": {"cap": cap, "reserved": len(reqs), "refunded_items": []},
+           "parent": parent, "origin_items": list(require_ids or []),
            "items": items}
     with _LOCK:
         data = _load()
@@ -153,17 +169,62 @@ def _item_view(item: dict) -> dict:
     return view
 
 
+def _reconcile_refunds(batch_id: str, rec: dict, items: list[dict]) -> dict:
+    """把失败 / 取消的条目配额退回去 —— 在 summary() 里惰性做，重启后也能补上。
+
+    幂等靠 rec["budget"]["refunded_items"] 里的 job_id 集合：
+    同一条只退一次，重复调用 / 重新加载都安全。
+    """
+    budget = rec.setdefault("budget", {"cap": MAX_ITEMS, "reserved": len(items),
+                                       "refunded_items": []})
+    done = set(budget.get("refunded_items") or [])
+    newly = [it["job_id"] for it in items
+             if it["status"] in ("failed", "cancelled") and it["job_id"] not in done]
+    if newly:
+        limits.refund_design(rec.get("owner", "local"), len(newly))
+        budget["refunded_items"] = sorted(done | set(newly))
+        with _LOCK:
+            data = _load()
+            if batch_id in data:
+                data[batch_id]["budget"] = budget
+                _save(data)
+    return budget
+
+
+def budget_view(batch_id: str) -> dict | None:
+    rec = _load().get(batch_id)
+    if not rec:
+        return None
+    items = [_item_view(i) for i in rec.get("items", [])]
+    budget = _reconcile_refunds(batch_id, rec, items)
+    reserved = int(budget.get("reserved", len(items)))
+    refunded = len(budget.get("refunded_items") or [])
+    owner = rec.get("owner", "local")
+    st = limits.quota_status(owner)
+    return {"batch_id": batch_id, "cap": budget.get("cap", MAX_ITEMS),
+            "reserved": reserved, "refunded": refunded,
+            "consumed": max(0, reserved - refunded),
+            "quota": st,
+            "owner": owner}
+
+
 def summary(batch_id: str) -> dict | None:
     data = _load()
     rec = data.get(batch_id)
     if not rec:
         return None
     items = [_item_view(i) for i in rec.get("items", [])]
+    budget = _reconcile_refunds(batch_id, rec, items)
     done = [i for i in items if i["status"] in TERMINAL]
     scores = [i["score"] for i in items if isinstance(i["score"], (int, float))]
+    refunded = len(budget.get("refunded_items") or [])
+    reserved = int(budget.get("reserved", len(items)))
     return {
         "id": rec["id"], "owner": rec.get("owner", ""),
         "created_at": rec.get("created_at"), "options": rec.get("options", {}),
+        "budget": {"cap": budget.get("cap", MAX_ITEMS), "reserved": reserved,
+                   "refunded": refunded, "consumed": max(0, reserved - refunded)},
+        "parent": rec.get("parent", ""), "origin_items": rec.get("origin_items", []),
         "total": len(items), "finished": len(done),
         "succeeded": len([i for i in items if i["status"] == "succeeded"]),
         "failed": len([i for i in items if i["status"] == "failed"]),
@@ -192,6 +253,53 @@ def list_batches(owner: str | None = None, limit: int = 10) -> list[dict]:
                     "first_requirement": (items[0]["requirement"][:40] if items else "")})
     out.sort(key=lambda x: -(x["created_at"] or 0))
     return out[:max(1, min(limit, 50))]
+
+
+def retry_batch(batch_id: str, which: str = "failed",
+                indexes: list[int] | None = None) -> dict:
+    """断点续跑：只重提失败 / 取消 / 未完成的条目，生成一个子批次。
+
+    which:
+      "failed"   —— 失败 + 取消 + 中断（默认，最常用）
+      "pending"  —— 还没跑完的（排队 / 运行中）
+      "all"      —— 全部重跑
+    indexes 给出时优先按条目序号精确挑。
+
+    为什么新建批次而不是在原批次里重排：原批次的 items 是"历史事实"，
+    改它会破坏汇总与审计；子批次通过 parent 指回去，链路可追溯。
+    """
+    rec = _load().get(batch_id)
+    if not rec:
+        raise ValueError("批量任务不存在")
+    items = _item_view_all(rec)
+    # 续跑前先结算父批次：失败项的配额先退回来，再为新批次预扣
+    _reconcile_refunds(batch_id, rec, items)
+    if indexes:
+        want = [it for it in items if it["index"] in set(indexes)]
+    elif which == "all":
+        want = list(items)
+    elif which == "pending":
+        want = [it for it in items if it["status"] not in TERMINAL]
+    else:
+        want = [it for it in items if it["status"] in ("failed", "cancelled")]
+    if not want:
+        raise ValueError("没有需要重跑的条目（当前没有失败/取消的任务）")
+
+    opts = rec.get("options", {})
+    # 预算：默认放开（按剩余配额），但不超过本次重跑条数
+    child = create_batch(
+        [it["requirement"] for it in want], rec.get("owner", "local"),
+        difficulty=opts.get("difficulty", "intermediate"),
+        style=opts.get("style", "classic"), use_llm=opts.get("use_llm"),
+        project_prefix=opts.get("project_prefix", "batch"),
+        parent=batch_id, require_ids=[it["index"] for it in want],
+        project_names=["%s_%02d" % (opts.get("project_prefix", "batch"), it["index"])
+                       for it in want])
+    return summary(child["id"]) or child
+
+
+def _item_view_all(rec: dict) -> list[dict]:
+    return [_item_view(i) for i in rec.get("items", [])]
 
 
 def cancel_batch(batch_id: str) -> int:

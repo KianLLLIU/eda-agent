@@ -624,11 +624,19 @@
         <span id="batchQuota">配额读取中…</span>
         <span class="batch-diff" id="batchOpts"></span>
       </div>
+      <div class="batch-budget-row">
+        <label class="field-label" style="margin:0">本批预算（最多跑几条）</label>
+        <input class="field-input" id="batchBudget" type="number" min="1" max="50"
+               placeholder="留空 = 按剩余配额" style="width:180px">
+        <span class="batch-budget-hint">失败或取消的条目会自动退还配额</span>
+      </div>
       <div class="ws-actions">
         <button class="btn-primary" id="batchSubmit">⚡ 提交批量任务</button>
         <button class="btn-outline" id="batchCancel" hidden>取消本批</button>
         <button class="btn-outline" id="batchExport" hidden>⤓ 下载打包</button>
         <button class="btn-outline" id="batchReport" hidden>📄 整批报告</button>
+        <button class="btn-outline" id="batchRetry" hidden>↻ 重试失败项</button>
+        <button class="btn-outline" id="batchParent" hidden>↑ 回到上一批</button>
         <button class="btn-outline" id="batchRefresh">刷新进度</button>
       </div>
       <div class="batch-progress" id="batchProgress" hidden>
