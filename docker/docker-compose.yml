@@ -7,7 +7,7 @@ services:
         # 设为 0 可构建不含 KiCad 的精简镜像（跳过 ERC/DRC）
         INSTALL_KICAD: "1"
         FREEROUTING_VERSION: "2.5.0"
-    image: eda-agent:3.2
+    image: eda-agent:3.3
     container_name: eda-agent
     ports:
       - "8000:8000"

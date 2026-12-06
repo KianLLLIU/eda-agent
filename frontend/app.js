@@ -93,6 +93,10 @@
     if (!r.ok) {
       var detail = '';
       try { var d = await r.json(); detail = d.detail || ''; } catch (e) { /* ignore */ }
+      if (r.status === 429) {
+        var wait = r.headers.get('Retry-After') || '';
+        throw new Error((detail || '请求过于频繁') + (wait ? '（约 ' + wait + ' 秒后重试）' : ''));
+      }
       throw new Error(detail || ('HTTP ' + r.status));
     }
     return r.json();
@@ -766,6 +770,7 @@
     if (id === 'libraryDrawer') loadLibrary(false);
     if (id === 'versionDrawer') loadVersions();
     if (id === 'workspaceDrawer') loadWorkspace();
+    if (id === 'adminDrawer') adminTab('users');
   }
   function closeDrawers() {
     $('#overlay').hidden = true;
@@ -1187,6 +1192,293 @@
     finally { state.generating = false; $('#sendBtn').disabled = false; }
   }
 
+  /* ---------- v3.3 备份与恢复 ---------- */
+  async function loadBackups() {
+    var info = $('#wsBackupInfo'), list = $('#wsBackupList');
+    if (!info || !list) return;
+    try {
+      var d = await api('/api/backup/stats');
+      info.innerHTML = '备份目录：<b>' + esc(d.dir || '') + '</b><br>已有 <b>' + (d.count || 0)
+        + '</b> 个 · 合计 <b>' + ((d.total_bytes || 0) / 1048576).toFixed(1) + ' MB</b>'
+        + (d.latest ? '<br>最近：<b>' + esc(d.latest.name) + '</b>' : '');
+      var lst = await api('/api/backup/list');
+      if (!lst.items.length) { list.innerHTML = '<div class="empty-drawer">还没有备份</div>'; return; }
+      list.innerHTML = '';
+      lst.items.slice(0, 6).forEach(function (b) {
+        var row = document.createElement('div');
+        row.className = 'ws-item';
+        row.innerHTML = '<span class="ws-item-title">' + esc(b.name) + '</span>'
+          + '<span class="ws-item-meta">' + (b.bytes / 1048576).toFixed(1) + ' MB</span>';
+        var a = document.createElement('a');
+        a.href = '/api/backup/download?name=' + encodeURIComponent(b.name);
+        a.textContent = '下载';
+        row.appendChild(a);
+        list.appendChild(row);
+      });
+    } catch (e) {
+      info.innerHTML = '备份信息读取失败：' + esc(e.message);
+    }
+  }
+
+  async function doBackupExport() {
+    var withAuth = $('#wsBackupWithAuth') && $('#wsBackupWithAuth').checked;
+    if (withAuth && !window.confirm('账号库含密码哈希与审计记录，随备份外流有风险。仍要包含？')) return;
+    var btn = $('#wsBackupExport');
+    if (btn) { btn.disabled = true; btn.textContent = '打包中…'; }
+    try {
+      var d = await api('/api/backup/export', { method: 'POST',
+        body: { with_auth: !!withAuth, note: '工作台导出' } });
+      toast('已备份：' + d.name + '（' + (d.bytes / 1048576).toFixed(1) + ' MB）');
+      if (d.warning) toast(d.warning, true);
+      window.location.href = '/api/backup/download?name=' + encodeURIComponent(d.name);
+      loadBackups();
+    } catch (e) { toast('备份失败：' + e.message, true); }
+    finally { if (btn) { btn.disabled = false; btn.textContent = '⤓ 立即备份'; } }
+  }
+
+  function pickBackupFile() {
+    var f = $('#wsBackupImportFile');
+    if (f) { f.value = ''; f.click(); }
+  }
+
+  async function doBackupImport(file) {
+    if (!file) return;
+    if (!/\.edabak$/i.test(file.name)) { toast('请选择 .edabak 备份包', true); return; }
+    if (!window.confirm('恢复会用备份里的内容覆盖当前工作区（恢复前会自动存一份安全快照）。继续？')) return;
+    var info = $('#wsBackupInfo');
+    if (info) info.textContent = '正在恢复 ' + file.name + ' …';
+    try {
+      var buf = await file.arrayBuffer();
+      var bytes = new Uint8Array(buf), chunks = '';
+      for (var i = 0; i < bytes.length; i += 0x8000) {
+        chunks += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      }
+      var d = await api('/api/backup/import', { method: 'POST',
+        body: { base64: btoa(chunks) } });
+      toast('已恢复 ' + (d.restored || []).length + ' 项，安全快照：' + (d.safety && d.safety.name || '—'));
+      await loadBackups();
+      await afterAuthChange();
+    } catch (e) {
+      toast('恢复失败：' + e.message, true);
+      if (info) info.textContent = '恢复失败：' + e.message;
+    }
+  }
+
+  /* ---------- v3.3 管理台：账号 / 令牌 / 审计 ---------- */
+  function adminTab(name) {
+    $$('#adminTabs .admin-tab').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.atab === name);
+    });
+    ['users', 'tokens', 'audit'].forEach(function (k) {
+      var el = $('#admin-' + k);
+      if (el) el.hidden = k !== name;
+    });
+    if (name === 'users') loadAdminUsers();
+    if (name === 'tokens') loadAdminTokens();
+    if (name === 'audit') loadAudit(0);
+  }
+
+  function adminCanUse() {
+    return !state.authEnabled || (state.authUser && state.authUser.role === 'admin');
+  }
+
+  async function loadAdminUsers() {
+    var tb = $('#adminUserTable');
+    if (!tb) return;
+    tb.innerHTML = '<tr><td class="admin-empty">加载中…</td></tr>';
+    try {
+      var d = await api('/api/auth/users');
+      if (!d.users.length) { tb.innerHTML = '<tr><td class="admin-empty">还没有账号，先在上方新建一个</td></tr>'; return; }
+      var head = '<tr><th>用户名</th><th>角色</th><th>状态</th><th>时间</th><th>操作</th></tr>';
+      tb.innerHTML = head + d.users.map(function (u) {
+        var roleSel = '<select data-role-for="' + esc(u.username) + '">'
+          + ['admin', 'editor', 'viewer'].map(function (r) {
+              return '<option value="' + r + '"' + (u.role === r ? ' selected' : '') + '>' + r + '</option>';
+            }).join('') + '</select>';
+        return '<tr>'
+          + '<td><b>' + esc(u.username) + '</b>' + (u.display_name && u.display_name !== u.username
+              ? '<div class="mono">' + esc(u.display_name) + '</div>' : '') + '</td>'
+          + '<td>' + roleSel + '</td>'
+          + '<td>' + (u.disabled ? '<span class="admin-badge off">已禁用</span>' : '<span class="admin-badge">正常</span>') + '</td>'
+          + '<td class="mono">建 ' + fmtTime(u.created_at)
+          + '<br>登 ' + (u.last_login_at ? fmtTime(u.last_login_at) : '—') + '</td>'
+          + '<td><div class="admin-actions">'
+          + '<button class="admin-mini" data-quota="' + esc(u.username) + '">重置配额</button>'
+          + '<button class="admin-mini" data-reset="' + esc(u.username) + '">重置密码</button>'
+          + '<button class="admin-mini" data-toggle="' + esc(u.username) + '" data-disabled="' + (u.disabled ? 1 : 0) + '">'
+          + (u.disabled ? '启用' : '禁用') + '</button>'
+          + '<button class="admin-mini danger" data-del="' + esc(u.username) + '">删除</button>'
+          + '</div></td></tr>';
+      }).join('');
+      tb.onclick = function (e) {
+        var t = e.target;
+        if (t.dataset && t.dataset.quota) return adminResetQuota(t.dataset.quota);
+        if (t.dataset && t.dataset.reset) return adminResetPassword(t.dataset.reset);
+        if (t.dataset && t.dataset.toggle) return adminToggleUser(t.dataset.toggle, t.dataset.disabled === '1');
+        if (t.dataset && t.dataset.del) return adminDeleteUser(t.dataset.del);
+      };
+      tb.onchange = function (e) {
+        var u = e.target.dataset && e.target.dataset.roleFor;
+        if (u) adminSetRole(u, e.target.value);
+      };
+    } catch (e) {
+      tb.innerHTML = '<tr><td class="admin-empty">读取失败：' + esc(e.message) + '</td></tr>';
+    }
+  }
+
+  async function adminCreateUser() {
+    var u = ($('#adminNewUser').value || '').trim();
+    var p = $('#adminNewPass').value || '';
+    var r = $('#adminNewRole').value;
+    if (!u || !p) { toast('请填写用户名和初始密码', true); return; }
+    try {
+      await api('/api/auth/users', { method: 'POST', body: { username: u, password: p, role: r } });
+      $('#adminNewUser').value = ''; $('#adminNewPass').value = '';
+      toast('已创建：' + u + '（' + r + '）');
+      loadAdminUsers();
+    } catch (e) { toast('创建失败：' + e.message, true); }
+  }
+
+  async function adminResetQuota(username) {
+    try {
+      await api('/api/limits/reset?username=' + encodeURIComponent(username),
+        { method: 'POST', body: {} });
+      toast('已重置 ' + username + ' 的当日生成配额');
+    } catch (e) { toast('重置失败：' + e.message, true); }
+  }
+
+  async function adminSetRole(username, role) {
+    try {
+      await api('/api/auth/users/' + encodeURIComponent(username) + '/role',
+        { method: 'POST', body: { role: role } });
+      toast(username + ' → ' + role);
+    } catch (e) { toast('改角色失败：' + e.message, true); loadAdminUsers(); }
+  }
+
+  async function adminToggleUser(username, disabled) {
+    try {
+      await api('/api/auth/users/' + encodeURIComponent(username) + '/disabled',
+        { method: 'POST', body: { disabled: !disabled } });
+      toast(username + (disabled ? ' 已启用' : ' 已禁用'));
+      loadAdminUsers();
+    } catch (e) { toast('操作失败：' + e.message, true); }
+  }
+
+  async function adminResetPassword(username) {
+    var p = window.prompt('给 ' + username + ' 设置新密码（≥8 位，含字母和数字）');
+    if (!p) return;
+    try {
+      await api('/api/auth/users/' + encodeURIComponent(username) + '/password',
+        { method: 'POST', body: { password: p, username: username } });
+      toast('已重置，该用户旧令牌全部失效');
+    } catch (e) { toast('重置失败：' + e.message, true); }
+  }
+
+  async function adminDeleteUser(username) {
+    if (!window.confirm('删除用户 ' + username + '？其令牌会一并失效，设计数据不会删除。')) return;
+    try {
+      await api('/api/auth/users/' + encodeURIComponent(username), { method: 'DELETE' });
+      toast('已删除：' + username);
+      loadAdminUsers();
+    } catch (e) { toast('删除失败：' + e.message, true); }
+  }
+
+  async function loadAdminTokens() {
+    var tb = $('#adminTokenTable');
+    if (!tb) return;
+    tb.innerHTML = '<tr><td class="admin-empty">加载中…</td></tr>';
+    try {
+      var d = await api('/api/auth/tokens');
+      var who = $('#adminTokenWho');
+      if (who) who.textContent = '当前账号：' + (d.username || '—');
+      if (!d.tokens.length) { tb.innerHTML = '<tr><td class="admin-empty">没有令牌记录</td></tr>'; return; }
+      tb.innerHTML = '<tr><th>ID</th><th>标签</th><th>创建</th><th>过期</th><th>最近使用</th><th>状态</th><th>操作</th></tr>'
+        + d.tokens.map(function (t) {
+          var st = t.revoked ? '<span class="admin-badge off">已吊销</span>'
+            : t.expired ? '<span class="admin-badge off">已过期</span>'
+            : '<span class="admin-badge admin">有效</span>';
+          return '<tr><td class="mono">' + esc(t.id) + '</td><td>' + esc(t.label) + '</td>'
+            + '<td class="mono">' + fmtTime(t.created_at) + '</td>'
+            + '<td class="mono">' + (t.expires_at ? fmtTime(t.expires_at) : '永久') + '</td>'
+            + '<td class="mono">' + (t.last_used ? fmtTime(t.last_used) : '未使用') + '</td>'
+            + '<td>' + st + '</td>'
+            + '<td>' + (t.revoked ? '' : '<button class="admin-mini danger" data-revoke="' + esc(t.id) + '">吊销</button>') + '</td></tr>';
+        }).join('');
+      tb.onclick = function (e) {
+        var id = e.target.dataset && e.target.dataset.revoke;
+        if (!id) return;
+        api('/api/auth/tokens/' + id, { method: 'DELETE' })
+          .then(function () { toast('令牌已吊销'); loadAdminTokens(); })
+          .catch(function (err) { toast('吊销失败：' + err.message, true); });
+      };
+    } catch (e) {
+      tb.innerHTML = '<tr><td class="admin-empty">读取失败：' + esc(e.message) + '</td></tr>';
+    }
+  }
+
+  async function adminPurgeTokens() {
+    try {
+      var d = await api('/api/auth/tokens/purge', { method: 'POST', body: {} });
+      toast('已清理 ' + (d.deleted || 0) + ' 条过期/吊销记录');
+      loadAdminTokens();
+    } catch (e) { toast('清理失败：' + e.message, true); }
+  }
+
+  async function loadAudit(offset) {
+    var tb = $('#adminAuditTable');
+    if (!tb) return;
+    state.auditOffset = offset || 0;
+    var q = ['limit=50', 'offset=' + state.auditOffset];
+    var u = ($('#adminAuditUser').value || '').trim();
+    var k = ($('#adminAuditKeyword').value || '').trim();
+    var a = $('#adminAuditAction').value;
+    var since = $('#adminAuditSince').value;
+    if (u) q.push('username=' + encodeURIComponent(u));
+    if (k) q.push('keyword=' + encodeURIComponent(k));
+    if (a) q.push('action=' + encodeURIComponent(a));
+    if (since) q.push('since_hours=' + since);
+    tb.innerHTML = '<tr><td class="admin-empty">查询中…</td></tr>';
+    try {
+      var d = await api('/api/audit?' + q.join('&'));
+      var sel = $('#adminAuditAction');
+      if (sel && sel.options.length <= 1 && d.actions) {
+        sel.innerHTML = '<option value="">全部动作</option>'
+          + d.actions.map(function (x) { return '<option value="' + esc(x) + '">' + esc(x) + '</option>'; }).join('');
+      }
+      var pager = $('#adminAuditPager');
+      if (pager) {
+        var from = d.total ? (d.offset + 1) : 0;
+        var to = Math.min(d.offset + d.limit, d.total);
+        pager.innerHTML = '<span>共 ' + d.total + ' 条 · 显示 ' + from + '~' + to + '</span>'
+          + '<button id="auditPrev"' + (d.offset <= 0 ? ' disabled' : '') + '>上一页</button>'
+          + '<button id="auditNext"' + (to >= d.total ? ' disabled' : '') + '>下一页</button>';
+        var prev = $('#auditPrev'), next = $('#auditNext');
+        if (prev) prev.onclick = function () { loadAudit(Math.max(0, d.offset - d.limit)); };
+        if (next) next.onclick = function () { loadAudit(d.offset + d.limit); };
+      }
+      if (!d.items.length) { tb.innerHTML = '<tr><td class="admin-empty">没有匹配的审计记录</td></tr>'; return; }
+      tb.innerHTML = '<tr><th>时间</th><th>用户</th><th>动作</th><th>目标</th><th>详情</th><th>IP</th></tr>'
+        + d.items.map(function (x) {
+          return '<tr><td class="mono">' + fmtTime(x.ts, true) + '</td>'
+            + '<td>' + esc(x.username || '—') + '</td>'
+            + '<td><span class="admin-badge">' + esc(x.action) + '</span></td>'
+            + '<td class="mono">' + esc(x.target || '') + '</td>'
+            + '<td>' + esc((x.detail || '').slice(0, 40)) + '</td>'
+            + '<td class="mono">' + esc(x.ip || '') + '</td></tr>';
+        }).join('');
+    } catch (e) {
+      tb.innerHTML = '<tr><td class="admin-empty">查询失败：' + esc(e.message) + '</td></tr>';
+    }
+  }
+
+  function fmtTime(ts, withSec) {
+    if (!ts) return '—';
+    var d = new Date(ts * 1000);
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate())
+      + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + (withSec ? ':' + p(d.getSeconds()) : '');
+  }
+
   /* ---------- v3.2 运行指标 ---------- */
   function fmtUptime(sec) {
     sec = Math.round(sec || 0);
@@ -1213,6 +1505,18 @@
           + ' · A 级占比 ' + Math.round(d.score.grade_a_ratio * 100) + '%') : '暂无'],
         ['鉴权', d.auth && d.auth.enabled ? ('开启 · ' + d.auth.users + ' 个账号') : '未开启（本机模式）']
       ];
+      try {
+        var lim = await api('/api/limits');
+        if (lim.config) {
+          rows.push(['限流（本分钟）', '读 ' + (lim.read ? lim.read.used + '/' + lim.read.limit : '—')
+            + ' · 写 ' + (lim.write ? lim.write.used + '/' + lim.write.limit : '—')]);
+        }
+        if (lim.quota) {
+          rows.push(['今日生成配额', lim.quota.limit > 0
+            ? (lim.quota.used + ' / ' + lim.quota.limit + '（剩 ' + lim.quota.remaining + '）')
+            : '不限']);
+        }
+      } catch (e) { /* 限流接口失败不影响其它指标 */ }
       el.innerHTML = rows.map(function (r) {
         return '<div class="ws-metric"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>';
       }).join('') + (d.recent_errors && d.recent_errors.length
@@ -1290,6 +1594,8 @@
     }
     var loginBtn = $('#wsLoginBtn'), logoutBtn = $('#wsLogoutBtn'),
         pwdBtn = $('#wsPasswordBtn'), toggleBtn = $('#wsAuthToggle');
+    var adminBtn = $('#btnAdmin');
+    if (adminBtn) adminBtn.hidden = !adminCanUse();
     if (loginBtn) loginBtn.textContent = state.authUser ? '切换账号' : '登录';
     if (logoutBtn) logoutBtn.hidden = !state.authUser;
     if (pwdBtn) pwdBtn.hidden = !state.authUser;
@@ -1480,6 +1786,7 @@
       var sh = await api('/api/workspace/shares');
       renderShares(sh.shares);
       loadMetrics();
+      loadBackups();
     } catch (e) {
       var el2 = $('#wsStatus');
       if (el2) el2.innerHTML = '<span class="bad">读取失败：' + esc(e.message) + '</span>';
@@ -2124,6 +2431,21 @@
     };
     $('#btnApplyJson').onclick = applyJson;
 
+    // v3.3 管理台
+    if ($('#btnAdmin')) $('#btnAdmin').onclick = function () { openDrawer('adminDrawer'); };
+    $$('#adminTabs .admin-tab').forEach(function (b) {
+      b.onclick = function () { adminTab(b.dataset.atab); };
+    });
+    if ($('#adminCreateUser')) $('#adminCreateUser').onclick = adminCreateUser;
+    if ($('#adminPurgeTokens')) $('#adminPurgeTokens').onclick = adminPurgeTokens;
+    if ($('#adminAuditSearch')) $('#adminAuditSearch').onclick = function () { loadAudit(0); };
+    ['#adminAuditUser', '#adminAuditKeyword'].forEach(function (sel) {
+      var el = $(sel);
+      if (el) el.onkeydown = function (e) { if (e.key === 'Enter') loadAudit(0); };
+    });
+    if ($('#adminAuditSince')) $('#adminAuditSince').onchange = function () { loadAudit(0); };
+    if ($('#adminAuditAction')) $('#adminAuditAction').onchange = function () { loadAudit(0); };
+
     // v3.2 账号：登录 / 引导 / 改密 / 鉴权开关
     if ($('#authLoginForm')) $('#authLoginForm').onsubmit = doLogin;
     if ($('#authBootstrapForm')) $('#authBootstrapForm').onsubmit = doBootstrap;
@@ -2161,6 +2483,10 @@
     if ($('#wsShare')) $('#wsShare').onclick = wsShare;
     if ($('#wsImportBtn')) $('#wsImportBtn').onclick = wsImportFile;
     if ($('#wsMetricsRefresh')) $('#wsMetricsRefresh').onclick = loadMetrics;
+    if ($('#wsBackupExport')) $('#wsBackupExport').onclick = doBackupExport;
+    if ($('#wsBackupImportBtn')) $('#wsBackupImportBtn').onclick = pickBackupFile;
+    var bkIn = $('#wsBackupImportFile');
+    if (bkIn) bkIn.onchange = function () { doBackupImport(this.files[0]); };
     var wsIn = $('#wsImportFile');
     if (wsIn) wsIn.onchange = function () { wsImport(this.files[0]); };
 
@@ -2231,8 +2557,15 @@
     // v3.1：深链接 —— #workspace / #history / #settings / #help 可直接打开对应抽屉
     var deep = (location.hash || '').replace('#', '');
     var deepMap = { workspace: 'workspaceDrawer', history: 'historyDrawer',
-      settings: 'settingsDrawer', help: 'helpDrawer', library: 'libraryDrawer' };
+      settings: 'settingsDrawer', help: 'helpDrawer', library: 'libraryDrawer',
+      admin: 'adminDrawer' };
     if (deepMap[deep]) openDrawer(deepMap[deep]);
+    // 支持 #admin:tokens / #admin:audit 直达子标签
+    if (deep.indexOf('admin:') === 0) {
+      openDrawer('adminDrawer');
+      var sub = deep.split(':')[1] || 'users';
+      if (['users', 'tokens', 'audit'].indexOf(sub) >= 0) adminTab(sub);
+    }
 
     $('#chatInput').focus();
   }
