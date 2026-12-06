@@ -1193,13 +1193,20 @@
   }
 
   /* ---------- v3.3 备份与恢复 ---------- */
+  function fmtSize(n) {
+    n = n || 0;
+    if (n < 1024) return n + ' B';
+    if (n < 1048576) return (n / 1024).toFixed(0) + ' KB';
+    return (n / 1048576).toFixed(1) + ' MB';
+  }
+
   async function loadBackups() {
     var info = $('#wsBackupInfo'), list = $('#wsBackupList');
     if (!info || !list) return;
     try {
       var d = await api('/api/backup/stats');
       info.innerHTML = '备份目录：<b>' + esc(d.dir || '') + '</b><br>已有 <b>' + (d.count || 0)
-        + '</b> 个 · 合计 <b>' + ((d.total_bytes || 0) / 1048576).toFixed(1) + ' MB</b>'
+        + '</b> 个 · 合计 <b>' + fmtSize(d.total_bytes) + '</b>'
         + (d.latest ? '<br>最近：<b>' + esc(d.latest.name) + '</b>' : '');
       var lst = await api('/api/backup/list');
       if (!lst.items.length) { list.innerHTML = '<div class="empty-drawer">还没有备份</div>'; return; }
@@ -1208,7 +1215,7 @@
         var row = document.createElement('div');
         row.className = 'ws-item';
         row.innerHTML = '<span class="ws-item-title">' + esc(b.name) + '</span>'
-          + '<span class="ws-item-meta">' + (b.bytes / 1048576).toFixed(1) + ' MB</span>';
+          + '<span class="ws-item-meta">' + fmtSize(b.bytes) + '</span>';
         var a = document.createElement('a');
         a.href = '/api/backup/download?name=' + encodeURIComponent(b.name);
         a.textContent = '下载';
@@ -1228,7 +1235,7 @@
     try {
       var d = await api('/api/backup/export', { method: 'POST',
         body: { with_auth: !!withAuth, note: '工作台导出' } });
-      toast('已备份：' + d.name + '（' + (d.bytes / 1048576).toFixed(1) + ' MB）');
+      toast('已备份：' + d.name + '（' + fmtSize(d.bytes) + '）');
       if (d.warning) toast(d.warning, true);
       window.location.href = '/api/backup/download?name=' + encodeURIComponent(d.name);
       loadBackups();
