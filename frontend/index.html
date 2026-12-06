@@ -33,6 +33,9 @@
     </div>
 
     <div class="top-actions">
+      <button class="icon-btn" id="btnBatch" title="批量绘图：一次提交多条需求">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 17.5h7M17.5 14v7"/></svg>
+      </button>
       <button class="icon-btn" id="btnAdmin" title="管理台：账号 / 令牌 / 审计" hidden>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.2-2.9 7.6-7 9-4.1-1.4-7-4.8-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
       </button>
@@ -257,6 +260,7 @@
             <button class="btn-outline" id="btnOpenKicad" title="用本机 KiCad 打开工程">用 KiCad 打开</button>
             <button class="btn-outline" id="btnCompare" title="与上一版设计对比">⇄ 对比上一版</button>
             <button class="btn-outline" id="btnVersion" title="版本历史与回退" hidden>v1</button>
+            <button class="btn-outline" id="btnReport" title="导出 A4 设计报告（PDF，无浏览器则 HTML）">📄 导出报告</button>
             <button class="btn-outline" id="btnArchive" title="归档当前板子到离线库">⤓ 归档</button>
           </div>
         </div>
@@ -604,6 +608,38 @@
         指标只统计本进程（uvicorn 多 worker 时每个进程各算一份）；Prometheus 文本见
         <code>/api/metrics?format=prometheus</code>。
       </p>
+    </div>
+  </aside>
+
+  <aside class="drawer wide xwide" id="batchDrawer" hidden>
+    <div class="drawer-head">
+      <h2>批量绘图 · 一次出多块板</h2>
+      <button class="icon-btn" data-close-drawer="batchDrawer">✕</button>
+    </div>
+    <div class="drawer-body">
+      <label class="field-label">需求清单（一行一条，<code>#</code> 开头视为注释）</label>
+      <textarea class="field-input batch-input" id="batchText" rows="8"
+        placeholder="1. 做一个 5V 转 3.3V 的 LDO 稳压电路，用 AMS1117-3.3&#10;2. 用 STM32F103C8T6 做 LED 闪烁最小系统&#10;3. 12V 转 5V 用 LM2596 降压，带指示灯"></textarea>
+      <div class="batch-meta">
+        <span id="batchQuota">配额读取中…</span>
+        <span class="batch-diff" id="batchOpts"></span>
+      </div>
+      <div class="ws-actions">
+        <button class="btn-primary" id="batchSubmit">⚡ 提交批量任务</button>
+        <button class="btn-outline" id="batchCancel" hidden>取消本批</button>
+        <button class="btn-outline" id="batchExport" hidden>⤓ 下载打包</button>
+        <button class="btn-outline" id="batchReport" hidden>📄 整批报告</button>
+        <button class="btn-outline" id="batchRefresh">刷新进度</button>
+      </div>
+      <div class="batch-progress" id="batchProgress" hidden>
+        <div class="batch-bar"><i id="batchBarFill"></i></div>
+        <div class="batch-summary" id="batchSummary"></div>
+      </div>
+      <div class="admin-table-wrap" style="margin-top:10px">
+        <table class="admin-table" id="batchTable"></table>
+      </div>
+      <h3 class="ws-h3">历史批次 <span class="ws-h3-sub">最近 10 个</span></h3>
+      <div class="ws-list" id="batchHistory"><div class="empty-drawer">暂无</div></div>
     </div>
   </aside>
 

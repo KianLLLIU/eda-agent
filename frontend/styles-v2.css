@@ -815,3 +815,29 @@ html[data-theme="dark"] .schematic-stage { background: #111714; }
   border: 1px solid var(--border); color: var(--text-dim); word-break: break-all;
 }
 .ws-backup-info b { font-family: var(--font-mono); font-size: 10.5px; color: var(--text); }
+
+/* ---------- v3.5 批量绘图 ---------- */
+.batch-input { width: 100%; resize: vertical; font-size: 12px; line-height: 1.7; font-family: var(--font-mono); }
+.batch-meta { display: flex; justify-content: space-between; gap: 10px; margin: 8px 0 2px; font-size: 11px; color: var(--text-faint); }
+.batch-meta b { color: var(--text); font-family: var(--font-mono); }
+.batch-progress { margin-top: 14px; }
+.batch-bar { height: 6px; border-radius: 99px; background: var(--border); overflow: hidden; }
+.batch-bar i { display: block; height: 100%; width: 0; background: var(--primary); transition: width .3s var(--ease); }
+.batch-summary { margin-top: 8px; font-size: 11.5px; color: var(--text-dim); }
+.batch-summary b { color: var(--text); }
+.batch-badge { display: inline-block; padding: 1px 7px; border-radius: 99px; font-size: 10px; border: 1px solid var(--border); }
+.batch-badge.ok { color: var(--primary); border-color: rgba(14,122,70,.4); background: rgba(14,122,70,.08); }
+.batch-badge.run { color: var(--text-dim); }
+.batch-badge.bad { color: var(--accent); border-color: rgba(214,48,49,.35); background: rgba(214,48,49,.07); }
+.batch-req { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* v3.5 批量区修正：多行输入与按钮不要互相挤 */
+#batchDrawer .batch-input {
+  height: auto; min-height: 150px; padding: 10px 11px; resize: vertical;
+  line-height: 1.75; font-family: var(--font-mono); font-size: 12px;
+}
+#batchDrawer .ws-actions { align-items: center; }
+#batchDrawer .ws-actions .btn-primary {
+  width: auto; flex: 0 0 auto; margin-top: 0; padding: 0 18px; height: 36px;
+}
+#batchDrawer .ws-actions .btn-outline { height: 36px; }

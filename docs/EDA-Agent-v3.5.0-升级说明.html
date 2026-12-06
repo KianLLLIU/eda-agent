@@ -1,0 +1,185 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>EDA Agent v3.5.0 升级说明</title><style>
+@page { size: A4; margin: 18mm 16mm 16mm; }
+* { box-sizing: border-box; }
+body { font-family: "Microsoft YaHei","Segoe UI",sans-serif; color:#1b1f27; font-size:10.6pt; line-height:1.72; }
+h1 { font-size:22pt; color:#0E7A46; margin:0 0 6px; letter-spacing:-.01em; }
+h2 { font-size:14pt; color:#12324a; margin:22px 0 8px; padding-bottom:5px; border-bottom:2px solid #e4efe9; }
+h3 { font-size:11.6pt; color:#0E7A46; margin:16px 0 6px; }
+p { margin:6px 0; }
+blockquote { margin:10px 0; padding:9px 14px; background:#f4faf6; border-left:3px solid #0E7A46; color:#33544a; font-size:10pt; }
+blockquote p { margin:3px 0; }
+table { width:100%; border-collapse:collapse; margin:10px 0 14px; font-size:9.6pt; }
+th { background:#eef6f1; color:#12324a; text-align:left; font-weight:600; padding:7px 9px; border:1px solid #dbe7e1; }
+td { padding:6px 9px; border:1px solid #e3ece7; vertical-align:top; }
+tr:nth-child(even) td { background:#fbfdfc; }
+code { font-family:"Cascadia Mono",Consolas,monospace; font-size:9pt; background:#f2f5f7; padding:1px 4px; border-radius:3px; color:#0b4f63; }
+pre { background:#0f1720; color:#d8e6f0; padding:11px 13px; border-radius:7px; font-size:8.8pt; line-height:1.6; white-space:pre-wrap; word-break:break-all; }
+pre code { background:none; color:inherit; padding:0; }
+ul, ol { margin:6px 0 10px; padding-left:22px; }
+li { margin:3px 0; }
+strong { color:#12324a; }
+hr { border:none; border-top:1px solid #e4efe9; margin:18px 0; }
+a { color:#0E7A46; text-decoration:none; }
+.cover { margin-bottom:14px; padding-bottom:12px; border-bottom:3px solid #0E7A46; }
+.cover .sub { color:#5b6b78; font-size:10pt; }
+</style></head><body>
+<div class="cover"><div class="sub">EDA Agent · AI 电路设计智能体 ｜ 课程大作业 ｜ 刘洺绮</div></div>
+<h1 id="eda-agent-v350">EDA Agent v3.5.0 升级说明</h1>
+<blockquote>
+<p>版本：3.5.0（2026-12）｜主线：<strong>批量与交付</strong></p>
+<p>前四版把「单块板」从能画做到能运营。这一版解决的是另一类痛苦：
+<strong>十几块板要一条条粘贴、等、下载</strong>，以及<strong>交作业还得手动整理报告</strong>。</p>
+</blockquote>
+<hr />
+<h2 id="_1">一、为什么做这一版</h2>
+<p>课设/比赛的真实节奏是这样：</p>
+<table>
+<thead>
+<tr>
+<th>环节</th>
+<th>v3.4 的做法</th>
+<th>代价</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>出 10 块板</td>
+<td>一条条粘需求 → 等 → 看结果 → 下载，重复 10 次</td>
+<td>半小时人工，且容易漏</td>
+</tr>
+<tr>
+<td>交报告</td>
+<td>前端截图 + 复制 BOM + 抄分数拼 Word</td>
+<td>一致性差，格式每次都不一样</td>
+</tr>
+<tr>
+<td>对账</td>
+<td>哪个成功、哪个失败、平均分多少，全靠眼</td>
+<td>出错没人发现</td>
+</tr>
+</tbody>
+</table>
+<p>v3.5.0 把这三件事变成：一次粘贴 → 一张进度表 → 一个 zip + 一份 PDF。</p>
+<hr />
+<h2 id="_2">二、批量绘图</h2>
+<p><strong>提交</strong>：<code>POST /api/batch/submit</code>，接受多行文本（一行一条，<code>#</code> 开头是注释）或数组；
+自动清理 <code>1.</code> / <code>2、</code> / <code>-</code> 这类编号前缀。</p>
+<p><strong>执行</strong>：每条需求拆成一个独立 job 丢进 v3.1 那套队列 —— 不另造执行器，
+并发上限、取消、进度、幂等全部复用。单条失败不连坐，错误逐条记录。</p>
+<p><strong>配额</strong>：提交时<strong>先检查整单余额</strong>，不够直接 429 拒绝并说明差多少次；
+够的话逐条扣减（先扣后交，中途失败也只影响那一条）。这样不会出现
+「跑了一半被 429」的半批结果。</p>
+<p><strong>汇总</strong>：<code>GET /api/batch/{id}</code> 实时从 job 取状态（批量表不缓存状态，避免不同步），
+返回每条的需求 / 状态 / 评分 / 等级 / 元件数 / 耗时 / 错误，以及整批进度、成功失败数、平均分。</p>
+<p><strong>打包</strong>：<code>GET /api/batch/{id}/export</code> 把成功项的 KiCad 工程打成一个 zip，
+含 <code>boards/01_xxx_kicad.zip</code> 与 <code>manifest.json</code>（需求、分数、元件数、文件名对照）。</p>
+<p>上限：单批 50 条（<code>MAX_ITEMS</code>），批量记录保留最近 30 个。</p>
+<p>前端：新抽屉「批量」（顶栏九宫格图标 / <code>#batch</code>）—— 粘贴、提交、进度条 + 逐条表格、
+取消、下载打包、整批报告、历史批次。</p>
+<hr />
+<h2 id="_3">三、报告导出</h2>
+<p><strong>单板</strong>：<code>POST /api/report/export</code>（结果区「📄 导出报告」）
+<strong>整批</strong>：<code>POST /api/batch/{id}/report</code>（批量抽屉「📄 整批报告」）</p>
+<p>报告内容（每块板一节）：</p>
+<ol>
+<li>标题 + 需求原文</li>
+<li>综合评分卡（总分、三维分、等级）</li>
+<li>原理图（<strong>内嵌 SVG，矢量，不糊</strong>）</li>
+<li>元件清单表（位号 / 参数 / 型号 / 封装）</li>
+<li>扣分明细</li>
+<li>自检结论与问题清单</li>
+<li>设计讲解（markdown 渲染：标题、表格、引用、列表、代码）</li>
+</ol>
+<p><strong>两条路，按本机条件自动选</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>条件</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>找到 Chrome / Edge</td>
+<td>无头 <code>--print-to-pdf</code> 打真 PDF（A4、矢量、字体嵌入）</td>
+</tr>
+<tr>
+<td>找不到</td>
+<td>只产<strong>单文件 HTML</strong>（内嵌 SVG），浏览器 Ctrl+P 一样能存 PDF，响应里明确告知原因</td>
+</tr>
+</tbody>
+</table>
+<p>为什么不自己渲染：reportlab 要把 SVG 先转位图（损失清晰度、中文字体还得手工挂）；
+weasyprint 依赖 GTK，Windows 单文件打包带不动。浏览器打印是<strong>本机已有能力</strong>，
+矢量与分页它负责，失败时还能退回 HTML —— 没有第三种失败态。</p>
+<p><strong>排版细节</strong>（实测踩出来的）：</p>
+<ul>
+<li>原理图 <code>max-height: 168mm</code> + <code>page-break-inside: avoid</code>，不让它撑出一页空白；</li>
+<li>报告正文的管道表格必须真渲染成 <code>&lt;table&gt;</code>，否则打印出来是一堆竖线；</li>
+<li>讲解过长截断到 6000 字并注明「完整内容见网页版」，避免 2 块板印出 21 页；</li>
+<li>打印失败的半截 PDF 会被删掉，不留给用户一个打不开的文件。</li>
+</ul>
+<hr />
+<h2 id="_4">四、实测</h2>
+<p>批次实测（本机，离线模板）：</p>
+<pre><code>提交 2 条 → b95729cfe9b4
+进度 0% → 50%（1 成功，均分 99.0）→ 100%（2 成功，均分 98.5）
+打包：31.6 KB，含 boards/01_batch_01_kicad.zip、boards/02_batch_02_kicad.zip、manifest.json
+整批报告：PDF 802 KB，2 块板，含原理图与逐块评分
+</code></pre>
+<p>单板报告（STM32F103 闪烁板）：8 页 PDF，第 1 页封面+评分卡，第 2 页原理图，其后 BOM/扣分/自检/讲解。</p>
+<hr />
+<h2 id="_5">五、测试</h2>
+<pre><code>tests/test_batch.py   11 项  多行解析（编号/注释）/ 数组入参 / 超上限拒绝 / 配额整单拒绝且不扣 /
+                             汇总与进度 / 打包导出 / 无成功项报错 / 按 owner 过滤 /
+                             接口提交+查询 / 空需求 400 / 未知批次 404
+tests/test_report.py   9 项  HTML 含 SVG+BOM+评分+扣分 / 多板分节 / XSS 转义 /
+                             无浏览器回退 HTML / 打印成功 mode=pdf / 打印失败清除坏 PDF /
+                             接口导出+下载 / 无设计 400 / 下载挡目录穿越
+其余 12 组（scoring/jobs/spice/knowledge_db/local_model/local_backend/workspace/
+            auth/sync_server/metrics/limits/backup）+ 冒烟 11 项 全绿
+</code></pre>
+<p>批量测试的关键处理：<strong>不用真跑生成</strong>（把 <code>job_manager.submit</code> 换成立即返回的假任务，
+用例里手工置状态），否则一个用例要等十几秒，CI 会被拖死；模块结束时关掉线程池，
+否则非守护线程会让 unittest 进程挂着不退（这个坑本轮踩到了）。</p>
+<hr />
+<h2 id="_6">六、升级注意事项</h2>
+<ol>
+<li><strong>批量仍受每日配额约束</strong>：默认 100 次/天，一批 10 条就扣 10 次。</li>
+<li><strong>批量与单条共用队列</strong>：<code>EDA_AGENT_JOB_WORKERS</code>（默认 2）决定并发，
+   一次 20 条会排队跑，不会因为"批量"就并行 20 个。</li>
+<li><strong>报告目录</strong>：<code>output/reports/</code>，下载走 <code>/api/report/download?name=</code>，
+   文件名做了白名单与路径穿越拦截。</li>
+<li><strong>PDF 依赖本机浏览器</strong>：如果没有 Chrome/Edge，只出 HTML（可用 Ctrl+P 存 PDF）；
+   也可用 <code>EDA_CHROME_PATH</code> 指定浏览器路径。</li>
+<li><strong>报告里的讲解会截断</strong>：超过 6000 字只保留前段，完整内容看网页版 —— 这是为了控制页数。</li>
+</ol>
+<hr />
+<h2 id="_7">七、还没做的</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>原因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>批量并行调高</td>
+<td>受 LLM 通道与 8GB 显存限制，盲目并行只会更慢</td>
+</tr>
+<tr>
+<td>Word（.docx）报告</td>
+<td>需要 python-docx + 字体嵌入，PDF 已能满足交付；有需求再加</td>
+</tr>
+<tr>
+<td>报告模板自定义（校徽/页眉）</td>
+<td>目前是固定版式，参数化要设计模板 DSL</td>
+</tr>
+<tr>
+<td>批量断点续跑</td>
+<td>队列本身可恢复，但批次记录没有"跳过已完成项重提"的入口</td>
+</tr>
+</tbody>
+</table></body></html>

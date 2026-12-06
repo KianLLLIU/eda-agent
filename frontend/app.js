@@ -771,8 +771,10 @@
     if (id === 'versionDrawer') loadVersions();
     if (id === 'workspaceDrawer') loadWorkspace();
     if (id === 'adminDrawer') adminTab('users');
+    if (id === 'batchDrawer') { loadBatchQuota(); loadBatchHistory(); }
   }
   function closeDrawers() {
+    stopBatchPoll();
     $('#overlay').hidden = true;
     $$('.drawer').forEach(function (d) { d.hidden = true; });
   }
@@ -1269,6 +1271,159 @@
       toast('恢复失败：' + e.message, true);
       if (info) info.textContent = '恢复失败：' + e.message;
     }
+  }
+
+  /* ---------- v3.5 报告导出 ---------- */
+  async function exportReport() {
+    if (!state.sessionId) { toast('先出一版设计再导出报告', true); return; }
+    var btn = $('#btnReport');
+    if (btn) { btn.disabled = true; btn.textContent = '出报告中…'; }
+    try {
+      var d = await api('/api/report/export', { method: 'POST', body: { session_id: state.sessionId } });
+      if (d.mode === 'pdf') toast('报告已生成：' + d.name);
+      else toast('未找到浏览器，已导出 HTML（Ctrl+P 可存 PDF）：' + d.name, true);
+      window.location.href = d.download_url;
+    } catch (e) { toast('导出失败：' + e.message, true); }
+    finally { if (btn) { btn.disabled = false; btn.textContent = '📄 导出报告'; } }
+  }
+
+  async function exportBatchReport() {
+    if (!batchState.id) return;
+    var btn = $('#batchReport');
+    if (btn) { btn.disabled = true; btn.textContent = '合成中…'; }
+    try {
+      var d = await api('/api/batch/' + batchState.id + '/report', { method: 'POST', body: {} });
+      toast('整批报告已生成：' + d.boards + ' 块板 · ' + d.mode);
+      window.location.href = d.download_url;
+    } catch (e) { toast('导出失败：' + e.message, true); }
+    finally { if (btn) { btn.disabled = false; btn.textContent = '📄 整批报告'; } }
+  }
+
+  /* ---------- v3.5 批量绘图 ---------- */
+  var batchState = { id: null, timer: null };
+
+  async function loadBatchQuota() {
+    var el = $('#batchQuota'), opt = $('#batchOpts');
+    try {
+      var d = await api('/api/limits');
+      if (el) {
+        el.innerHTML = d.quota && d.quota.limit > 0
+          ? ('今日配额：<b>' + d.quota.used + '/' + d.quota.limit + '</b>（剩 ' + d.quota.remaining + ' 条可批量）')
+          : '今日配额：<b>不限</b>';
+      }
+      if (opt) opt.textContent = '难度 ' + state.difficulty + ' · 风格 ' + state.style;
+    } catch (e) { if (el) el.textContent = '配额读取失败'; }
+  }
+
+  async function loadBatchHistory() {
+    var el = $('#batchHistory');
+    if (!el) return;
+    try {
+      var d = await api('/api/batch?limit=10');
+      if (!d.batches.length) { el.innerHTML = '<div class="empty-drawer">暂无</div>'; return; }
+      el.innerHTML = '';
+      d.batches.forEach(function (b) {
+        var row = document.createElement('div');
+        row.className = 'ws-item';
+        row.innerHTML = '<span class="ws-item-title">' + esc(b.first_requirement || b.id) + '…</span>'
+          + '<span class="ws-item-meta">' + b.finished + '/' + b.total + '</span>';
+        var btn = document.createElement('button');
+        btn.className = 'admin-mini';
+        btn.textContent = '查看';
+        btn.onclick = function () { showBatch(b.id); };
+        row.appendChild(btn);
+        el.appendChild(row);
+      });
+    } catch (e) { el.innerHTML = '<div class="empty-drawer">读取失败：' + esc(e.message) + '</div>'; }
+  }
+
+  async function submitBatch() {
+    var text = ($('#batchText').value || '').trim();
+    if (!text) { toast('请先粘贴需求（一行一条）', true); return; }
+    var btn = $('#batchSubmit');
+    if (btn) { btn.disabled = true; btn.textContent = '提交中…'; }
+    try {
+      var d = await api('/api/batch/submit', { method: 'POST', body: {
+        text: text, difficulty: state.difficulty, style: state.style
+      } });
+      batchState.id = d.id;
+      toast('已提交 ' + d.total + ' 条，后台排队生成');
+      showBatch(d.id);
+      loadBatchHistory();
+      loadBatchQuota();
+    } catch (e) {
+      toast('提交失败：' + e.message, true);
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '⚡ 提交批量任务'; }
+    }
+  }
+
+  function stopBatchPoll() {
+    if (batchState.timer) { clearTimeout(batchState.timer); batchState.timer = null; }
+  }
+
+  function batchStatusBadge(st) {
+    var map = { succeeded: ['ok', '成功'], failed: ['bad', '失败'], cancelled: ['bad', '已取消'],
+      running: ['run', '生成中'], queued: ['run', '排队'] };
+    var m = map[st] || ['run', st];
+    return '<span class="batch-badge ' + m[0] + '">' + m[1] + '</span>';
+  }
+
+  function renderBatch(d) {
+    var prog = $('#batchProgress'), fill = $('#batchBarFill'), sum = $('#batchSummary'),
+        table = $('#batchTable');
+    if (prog) prog.hidden = false;
+    if (fill) fill.style.width = (d.progress || 0) + '%';
+    if (sum) {
+      sum.innerHTML = '进度 <b>' + (d.progress || 0) + '%</b> · 成功 <b>' + d.succeeded
+        + '</b> · 失败 <b>' + d.failed + '</b> · 排队 <b>' + d.queued + '</b>'
+        + (d.avg_score ? ' · 平均分 <b>' + d.avg_score + '</b>' : '');
+    }
+    if (table) {
+      if (!d.items.length) { table.innerHTML = '<tr><td class="admin-empty">暂无任务</td></tr>'; return; }
+      table.innerHTML = '<tr><th>#</th><th>需求</th><th>状态</th><th>评分</th><th>元件</th><th>耗时</th></tr>'
+        + d.items.map(function (it) {
+          return '<tr><td class="mono">' + it.index + '</td>'
+            + '<td class="batch-req" title="' + esc(it.requirement) + '">' + esc(it.requirement) + '</td>'
+            + '<td>' + batchStatusBadge(it.status)
+            + (it.error ? '<div class="mono" style="color:var(--accent)">' + esc(it.error.slice(0, 40)) + '</div>' : '')
+            + '</td>'
+            + '<td>' + (it.score != null ? (it.score + ' ' + (it.grade || '')) : '—') + '</td>'
+            + '<td>' + (it.components != null ? it.components : '—') + '</td>'
+            + '<td class="mono">' + (it.seconds != null ? it.seconds + 's' : '—') + '</td></tr>';
+        }).join('');
+    }
+    var cancelBtn = $('#batchCancel'), expBtn = $('#batchExport'), repBtn = $('#batchReport');
+    if (repBtn) repBtn.hidden = !(d.succeeded > 0);
+    if (cancelBtn) cancelBtn.hidden = !(d.queued + d.running + (d.total - d.finished) > 0);
+    if (expBtn) expBtn.hidden = !(d.succeeded > 0);
+  }
+
+  async function showBatch(bid) {
+    stopBatchPoll();
+    batchState.id = bid;
+    try {
+      var d = await api('/api/batch/' + bid);
+      renderBatch(d);
+      if ((d.total - d.finished) > 0) {
+        batchState.timer = setTimeout(function () { showBatch(bid); }, 2000);
+      }
+    } catch (e) { toast('读取批量进度失败：' + e.message, true); }
+  }
+
+  async function cancelBatch() {
+    if (!batchState.id) return;
+    try {
+      var d = await api('/api/batch/' + batchState.id + '/cancel', { method: 'POST', body: {} });
+      toast('已取消 ' + d.cancelled + ' 条');
+      showBatch(batchState.id);
+    } catch (e) { toast('取消失败：' + e.message, true); }
+  }
+
+  async function exportBatch() {
+    if (!batchState.id) return;
+    toast('正在打包，稍等…');
+    window.location.href = '/api/batch/' + batchState.id + '/export';
   }
 
   /* ---------- v3.3 管理台：账号 / 令牌 / 审计 ---------- */
@@ -2445,6 +2600,17 @@
     };
     $('#btnApplyJson').onclick = applyJson;
 
+    // v3.5 批量绘图
+    if ($('#btnBatch')) $('#btnBatch').onclick = function () { openDrawer('batchDrawer'); };
+    if ($('#batchSubmit')) $('#batchSubmit').onclick = submitBatch;
+    if ($('#batchCancel')) $('#batchCancel').onclick = cancelBatch;
+    if ($('#batchExport')) $('#batchExport').onclick = exportBatch;
+    if ($('#batchReport')) $('#batchReport').onclick = exportBatchReport;
+    if ($('#btnReport')) $('#btnReport').onclick = exportReport;
+    if ($('#batchRefresh')) $('#batchRefresh').onclick = function () {
+      if (batchState.id) showBatch(batchState.id); else loadBatchHistory();
+    };
+
     // v3.3 管理台
     if ($('#btnAdmin')) $('#btnAdmin').onclick = function () { openDrawer('adminDrawer'); };
     $$('#adminTabs .admin-tab').forEach(function (b) {
@@ -2572,7 +2738,7 @@
     var deep = (location.hash || '').replace('#', '');
     var deepMap = { workspace: 'workspaceDrawer', history: 'historyDrawer',
       settings: 'settingsDrawer', help: 'helpDrawer', library: 'libraryDrawer',
-      admin: 'adminDrawer' };
+      admin: 'adminDrawer', batch: 'batchDrawer' };
     if (deepMap[deep]) openDrawer(deepMap[deep]);
     // 支持 #admin:tokens / #admin:audit 直达子标签
     if (deep.indexOf('admin:') === 0) {
