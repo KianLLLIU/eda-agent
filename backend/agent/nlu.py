@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 from difflib import SequenceMatcher
 
@@ -700,22 +701,26 @@ def analyze(text: str, has_design: bool = False) -> dict:
     entities = extract_entities(text)
     tpl_name, tpl_candidates = match_template(text)
 
-    # v3.7：本地小模型功能词抽取（输出已经过统一词表归一）。
-    # 与规则关键词取并集：规则词保留原有权重，本地词以较低权重并入，
-    # 供需求档案、模板匹配和评分参考。失败静默跳过，不拖累主链路。
+    # v3.8：本地小模型功能词抽取（输出已过统一词表归一）。
+    # v3.7 声称 F1 0.813 达标并接管，复排查实为「换卷虚高」：
+    # 同批 19 条真实需求上只有 0.538（低于 v3.4 的 0.628），
+    # v3.8 重训后真实集 0.665，仍未过 0.80 门槛。
+    # 因此默认**不采纳**本地功能词（只在显式开启 EDA_AGENT_LOCAL_FEATURES=1 时
+    # 以低权重并入），避免用未达标能力污染需求档案与评分。
     local_features: list[str] = []
-    try:
-        from .local_model import local_router
-        local_features = local_router.classify_features(text)
-    except Exception:  # noqa: BLE001
-        local_features = []
-    if local_features:
-        known = {(k["term"], k["category"]) for k in keywords}
-        for term in local_features:
-            if (term, "功能") not in known:
-                keywords.append({"term": term, "category": "功能", "weight": 2,
-                                 "source": "local_model"})
-                known.add((term, "功能"))
+    if os.environ.get("EDA_AGENT_LOCAL_FEATURES") == "1":
+        try:
+            from .local_model import local_router
+            local_features = local_router.classify_features(text)
+        except Exception:  # noqa: BLE001
+            local_features = []
+        if local_features:
+            known = {(k["term"], k["category"]) for k in keywords}
+            for term in local_features:
+                if (term, "功能") not in known:
+                    keywords.append({"term": term, "category": "功能", "weight": 2,
+                                     "source": "local_model"})
+                    known.add((term, "功能"))
 
     # v2.8：口语化场景推理——用户说生活语言（"起夜怕黑"）也能推断出电路需求。
     # 推断结果并入关键词/实体，让跨轮档案和模板匹配都能"听懂"。

@@ -134,6 +134,9 @@ def main() -> int:
         rows = rows[:args.limit]
 
     per_task: dict[str, dict] = {}
+    # v3.8：按 source 分组，gate 只看真实原始样本，合成样本只做泛化观察
+    groups = ("all", "real", "synth")
+    per_group: dict[str, dict[str, dict]] = {g: {} for g in groups}
     details = []
     t0 = time.time()
     try:
@@ -170,61 +173,77 @@ def main() -> int:
 
         pred = extract_json(text)
         gold = extract_json(gold_text) or {}
-        stat = per_task.setdefault(task, {"n": 0, "json_ok": 0, "conf": 0.0,
-                                          "p": 0.0, "r": 0.0, "f1": 0.0, "acc": 0.0,
-                                          "fuzzy_p": 0.0, "fuzzy_r": 0.0, "fuzzy_f1": 0.0})
-        stat["n"] += 1
-        stat["conf"] += conf
-        if pred is not None:
-            stat["json_ok"] += 1
+        src = str(r.get("source") or "")
+        which = [g for g in groups if g == "all" or
+                 (g == "synth" and src) or (g == "real" and not src)]
+        stats = []
+        for g in which:
+            stats.append(per_group[g].setdefault(task, {
+                "n": 0, "json_ok": 0, "conf": 0.0, "p": 0.0, "r": 0.0, "f1": 0.0,
+                "acc": 0.0, "fuzzy_p": 0.0, "fuzzy_r": 0.0, "fuzzy_f1": 0.0}))
+        stat = stats[0]  # all
 
-        if task == "extract_chips":
-            p, rc, f1 = set_prf(norm_set(pred.get("chips") if pred else []),
-                                norm_set(gold.get("chips")))
-            stat["p"] += p; stat["r"] += rc; stat["f1"] += f1
-        elif task == "classify_features":
-            ps = norm_set(pred.get("features") if pred else [])
-            gs = norm_set(gold.get("features"))
-            if _canon_list is not None:
-                # 词表归一后比较（与训练标注、线上后处理同一口径）
-                ps = norm_set(_canon_list(sorted(ps)))
-                gs = norm_set(_canon_list(sorted(gs)))
-            p, rc, f1 = set_prf(ps, gs)
-            stat["p"] += p; stat["r"] += rc; stat["f1"] += f1
-            fp, fr, ff = set_prf_fuzzy(ps, gs)
-            stat["fuzzy_p"] += fp; stat["fuzzy_r"] += fr; stat["fuzzy_f1"] += ff
-        else:
-            ok = 1.0 if (pred and str(pred.get("intent", "")).strip().lower()
-                         == str(gold.get("intent", "")).strip().lower()) else 0.0
-            stat["acc"] += ok
+        for stat in stats:
+            stat["n"] += 1
+            stat["conf"] += conf
+            if pred is not None:
+                stat["json_ok"] += 1
 
-        details.append({"task": task, "conf": round(conf, 3), "json_ok": pred is not None,
+            if task == "extract_chips":
+                p, rc, f1 = set_prf(norm_set(pred.get("chips") if pred else []),
+                                    norm_set(gold.get("chips")))
+                stat["p"] += p; stat["r"] += rc; stat["f1"] += f1
+            elif task == "classify_features":
+                ps = norm_set(pred.get("features") if pred else [])
+                gs = norm_set(gold.get("features"))
+                if _canon_list is not None:
+                    # 词表归一后比较（与训练标注、线上后处理同一口径）
+                    ps = norm_set(_canon_list(sorted(ps)))
+                    gs = norm_set(_canon_list(sorted(gs)))
+                p, rc, f1 = set_prf(ps, gs)
+                stat["p"] += p; stat["r"] += rc; stat["f1"] += f1
+                fp, fr, ff = set_prf_fuzzy(ps, gs)
+                stat["fuzzy_p"] += fp; stat["fuzzy_r"] += fr; stat["fuzzy_f1"] += ff
+            else:
+                ok = 1.0 if (pred and str(pred.get("intent", "")).strip().lower()
+                             == str(gold.get("intent", "")).strip().lower()) else 0.0
+                stat["acc"] += ok
+
+        details.append({"task": task, "source": src or "real",
+                        "conf": round(conf, 3), "json_ok": pred is not None,
                         "pred": pred, "gold": gold, "raw": text[:200]})
         if i % 10 == 0 or i == len(rows):
             print("  [%d/%d] %.1fs" % (i, len(rows), time.time() - t0), flush=True)
 
-    summary = {}
-    for task, s in per_task.items():
-        n = s["n"] or 1
-        summary[task] = {
-            "n": s["n"],
-            "json_ok_rate": round(s["json_ok"] / n, 3),
-            "avg_conf": round(s["conf"] / n, 3),
-            "precision": round(s["p"] / n, 3),
-            "recall": round(s["r"] / n, 3),
-            "f1": round(s["f1"] / n, 3),
-            "accuracy": round(s["acc"] / n, 3),
-            "fuzzy_precision": round(s["fuzzy_p"] / n, 3),
-            "fuzzy_recall": round(s["fuzzy_r"] / n, 3),
-            "fuzzy_f1": round(s["fuzzy_f1"] / n, 3),
-        }
+    def _summarize(table: dict[str, dict]) -> dict:
+        out = {}
+        for task, s in table.items():
+            n = s["n"] or 1
+            out[task] = {
+                "n": s["n"],
+                "json_ok_rate": round(s["json_ok"] / n, 3),
+                "avg_conf": round(s["conf"] / n, 3),
+                "precision": round(s["p"] / n, 3),
+                "recall": round(s["r"] / n, 3),
+                "f1": round(s["f1"] / n, 3),
+                "accuracy": round(s["acc"] / n, 3),
+                "fuzzy_precision": round(s["fuzzy_p"] / n, 3),
+                "fuzzy_recall": round(s["fuzzy_r"] / n, 3),
+                "fuzzy_f1": round(s["fuzzy_f1"] / n, 3),
+            }
+        return out
 
+    summary = _summarize(per_group["all"])
+    by_group = {g: _summarize(per_group[g]) for g in ("real", "synth")}
+
+    # v3.8：gate 固定用真实原始样本，合成样本不计入门控
     gates = {"extract_chips": ("f1", 0.85), "classify_features": ("fuzzy_f1", 0.80),
              "classify_intent": ("accuracy", 0.90)}
     verdict = {}
+    gate_src = by_group["real"] or summary
     for task, (metric, need) in gates.items():
-        got = summary.get(task, {}).get(metric)
-        verdict[task] = {"metric": metric, "need": need,
+        got = gate_src.get(task, {}).get(metric)
+        verdict[task] = {"metric": metric, "need": need, "source": "real" if by_group["real"] else "all",
                          "got": got, "pass": bool(got is not None and got >= need)}
 
     os.makedirs(args.out, exist_ok=True)
@@ -232,7 +251,7 @@ def main() -> int:
     payload = {"model": args.model, "adapter": args.adapter,
                "data": args.data, "n": len(rows), "seconds": round(time.time() - t0, 1),
                "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu",
-               "summary": summary, "verdict": verdict, "details": details}
+               "summary": summary, "by_group": by_group, "verdict": verdict, "details": details}
     jpath = os.path.join(args.out, "eval-%s.json" % stamp)
     with open(jpath, "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, indent=1)
@@ -242,13 +261,18 @@ def main() -> int:
              "- 样本：%d 条　耗时：%.1fs　设备：%s" % (len(rows), payload["seconds"], payload["gpu"]),
              "", "| 任务 | 样本 | JSON 可解析 | 平均置信度 | P | R | F1 | 模糊F1 | 准确率 | 门槛 | 结论 |",
              "|---|---|---|---|---|---|---|---|---|---|---|"]
-    for task, s in summary.items():
-        v = verdict.get(task, {})
-        lines.append("| %s | %d | %.1f%% | %.2f | %.3f | %.3f | %.3f | %.3f | %.3f | %s≥%.2f | %s |" % (
-            task, s["n"], s["json_ok_rate"] * 100, s["avg_conf"], s["precision"],
-            s["recall"], s["f1"], s["fuzzy_f1"], s["accuracy"],
-            v.get("metric", "-"), v.get("need", 0),
-            "通过" if v.get("pass") else "未达标"))
+    v = verdict.get("classify_features", {})
+    lines.append("> 门控口径：真实原始样本（source 为空），合成样本仅作泛化观察。")
+    lines.append("")
+    lines.append("| 组 | 任务 | 样本 | 模糊F1 | F1 | 准确率 | 结论 |")
+    lines.append("|---|---|---|---|---|---|---|")
+    for group in ("all", "real", "synth"):
+        table = summary if group == "all" else by_group.get(group, {})
+        for task, s in table.items():
+            vv = verdict.get(task, {}) if group == "real" else {}
+            lines.append("| %s | %s | %d | %.3f | %.3f | %.3f | %s |" % (
+                group, task, s["n"], s["fuzzy_f1"], s["f1"], s["accuracy"],
+                ("通过" if vv.get("pass") else "未达标") if vv else "-"))
     mpath = os.path.join(args.out, "eval-report-%s.md" % stamp)
     with open(mpath, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines) + "\n")

@@ -31,9 +31,20 @@ class VocabTest(unittest.TestCase):
 
     def test_canon_alias(self):
         self.assertEqual(canon_feature("方波输出"), "信号发生")
-        self.assertEqual(canon_feature("码库存储"), "非易失存储")
         self.assertEqual(canon_feature("WiFi模块"), "无线通信")
         self.assertEqual(canon_feature("H桥驱动"), "电机驱动")
+
+    def test_v38_no_semantic_merge(self):
+        """v3.8：异义词不再合并（v3.7 把这些词压成近义词导致真实集失分）。"""
+        for w in ("码库存储", "电池备份", "LED点阵", "PWM调光", "终端电阻",
+                  "电源好信号", "信号整形", "音量调节", "移位寄存器", "电池均衡",
+                  "施密特触发", "恒流负载", "温控散热", "地址选择"):
+            self.assertEqual(canon_feature(w), w, w)
+
+    def test_v38_case_insensitive(self):
+        """真实数据 WIFI/WiFi/wifi 混用，大小写不应造成口径损失。"""
+        for w in ("WiFi", "WIFI", "wifi", "WiFi模块", "WIFI模块", "WIFI上传"):
+            self.assertEqual(canon_feature(w), "无线通信", w)
 
     def test_canon_fallback(self):
         """词表外的词原样返回，不强行归类。"""
@@ -150,12 +161,59 @@ class RouterV37Test(unittest.TestCase):
 
     def test_features_normalized_by_vocab(self):
         router = LocalRouter(
-            predict_fn=lambda t, x: ({"features": ["蓝牙串口", "码库存储", "玄学"]}, 0.9))
-        self.assertEqual(router.classify_features("x"), ["蓝牙", "非易失存储", "玄学"])
+            predict_fn=lambda t, x: ({"features": ["蓝牙串口", "WIFI模块", "玄学"]}, 0.9))
+        self.assertEqual(router.classify_features("x"), ["蓝牙", "无线通信", "玄学"])
 
     def test_features_low_conf_rejected(self):
         router = LocalRouter(predict_fn=lambda t, x: ({"features": ["滤波"]}, 0.5))
         self.assertEqual(router.classify_features("x"), [])
+
+
+class V38RealSkeletonTest(unittest.TestCase):
+    """v3.8：真实句式骨架增强 + eval source 分组（gate 用真实集）。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.skeleton_src = os.path.join(ROOT, "training", "data", "distill_train.v34.bak.jsonl")
+
+    def test_skeleton_source_exists(self):
+        self.assertTrue(os.path.isfile(self.skeleton_src))
+
+    def test_synth_text_length_near_real(self):
+        from training.augment_data import build_real_skeleton, synth_features_real
+        from backend.features import load_vocab
+        rows = [json.loads(l) for l in open(self.skeleton_src, encoding="utf-8") if l.strip()]
+        sk = build_real_skeleton(rows)
+        self.assertGreater(len(sk["opens"]), 100)
+        made = synth_features_real(30, __import__("random").Random(7), set(), sk, load_vocab())
+        self.assertEqual(len(made), 30)
+        avg = sum(len(r["messages"][-2]["content"]) for r in made) / len(made)
+        self.assertGreaterEqual(avg, 70, "合成样本长度应贴近真实长段落")
+
+    def test_every_canonical_has_phrase(self):
+        """v3.8：每个规范词都要有文本片段，否则模型只见 gold 不见表述。"""
+        import re
+        from training.augment_data import FEATURE_PHRASES
+        missing = [w for w in VOCAB["canonical"] if w not in FEATURE_PHRASES]
+        self.assertEqual(missing, [], "缺片段池的规范词: %s" % missing)
+
+    def test_real_paraphrase_present(self):
+        """真实样本器件级改写要占 features 训练集的相当比例。"""
+        path = os.path.join(ROOT, "training", "data", "distill_train.jsonl")
+        rows = [json.loads(l) for l in open(path, encoding="utf-8") if l.strip()]
+        f = [r for r in rows if r.get("task") == "classify_features"]
+        realish = [r for r in f if r.get("source") in (None, "", "real-paraphrase")]
+        self.assertGreaterEqual(len(realish) / max(len(f), 1), 0.5,
+                                "真实语境样本应占 features 训练集一半以上")
+
+    def test_eval_has_real_and_synth_groups(self):
+        path = os.path.join(ROOT, "training", "data", "distill_eval.jsonl")
+        rows = [json.loads(l) for l in open(path, encoding="utf-8") if l.strip()]
+        f = [r for r in rows if r.get("task") == "classify_features"]
+        real = [r for r in f if not r.get("source")]
+        synth = [r for r in f if r.get("source")]
+        self.assertGreaterEqual(len(real), 18, "真实 gate 集至少 18 条")
+        self.assertGreaterEqual(len(synth), 5, "合成泛化观察集至少 5 条")
 
 
 if __name__ == "__main__":

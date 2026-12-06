@@ -55,15 +55,29 @@ def load_vocab(force: bool = False) -> dict:
 
 
 def canon_feature(word: str, vocab: dict | None = None) -> str:
-    """单个功能词归一：去空白 → 规范词精确命中 → 别名表 → 原样返回。"""
+    """单个功能词归一：去空白 → 规范词命中 → 别名表 → ASCII 大小写不敏感 → 原样返回。
+
+    v3.8：真实数据里 WIFI / WiFi / wifi 混用，旧版大小写敏感导致
+    gold「WiFi」与模型输出「无线通信」对不上（纯口径损失）。
+    """
     v = vocab or load_vocab()
     s = str(word or "").strip()
     if not s:
         return ""
-    if s in v["canonical"]:
+    canon = set(v["canonical"])
+    alias = v.get("alias", {})
+    if s in canon:
         return s
-    mapped = v.get("alias", {}).get(s)
-    return mapped if mapped else s
+    if s in alias:
+        return alias[s]
+    low = s.lower()
+    for c in canon:
+        if c.lower() == low:
+            return c
+    for a, target in alias.items():
+        if a.lower() == low:
+            return target
+    return s
 
 
 def normalize_features(items, vocab: dict | None = None) -> list[str]:

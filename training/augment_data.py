@@ -24,6 +24,7 @@ import collections
 import json
 import os
 import random
+import re
 import shutil
 import sys
 
@@ -375,6 +376,23 @@ FEATURE_PHRASES: dict[str, dict] = {
     "使能控制": {"dom": "ctl", "p": ["电源使能脚可控开关", "EN 脚做使能控制"]},
     "十进制计数": {"dom": "dig", "p": ["CD4017 做十进制计数", "计数器循环输出 10 路"]},
     "光耦隔离": {"dom": "sig", "p": ["控制信号经光耦隔离", "PC817 隔离输入信号"]},
+    # --- v3.8 新增规范词：片段直接用真实语料里的器件写法（不是同义改写）---
+    "码库存储": {"dom": "dig", "p": ["24C02 EEPROM 保存标定参数", "数据写入 EEPROM 非易失存储",
+                                 "SD_Card 存储历史数据", "FM24CL16 FRAM 通过 I2C 连接主控",
+                                 "USB 串口可配置码库"]},
+    "电池备份": {"dom": "pwr", "p": ["Backup 电池座接 VBAT 引脚保持走时", "后备电池配合掉电检测切换",
+                                 "RTC 配 CR2032 纽扣电池备份"]},
+    "移位寄存器": {"dom": "dig", "p": ["74HC595 移位寄存器级联驱动", "用 74HC164 做串行转并行移位"]},
+    "LED点阵": {"dom": "dig", "p": ["8×8 LED 点阵由两片 595 分别控制行和列", "LED 点阵行列扫描显示"]},
+    "PWM调光": {"dom": "ctl", "p": ["LED 亮度由 PWM 占空比调节", "MOS 管做 PWM 恒流调光"]},
+    "音量调节": {"dom": "sig", "p": ["音量电位器调输出幅度", "LM386 增益由电位器设定"]},
+    "恒流负载": {"dom": "pwr", "p": ["多个并联 IRF540N MOSFET 做恒流负载", "LM358 比较 DAC 设定值控制恒流"]},
+    "温控散热": {"dom": "pwr", "p": ["功率器件加散热片和风扇温控", "NTC 检测温度超限启动风扇"]},
+    "施密特触发": {"dom": "sig", "p": ["74HC14 施密特触发做输入整形", "信号经施密特触发器整形后送 MCU"]},
+    "信号整形": {"dom": "sig", "p": ["输入信号经整形后进入比较器", "波形整形成方波再测量"]},
+    "电源好信号": {"dom": "pwr", "p": ["PG 电源好信号接 MCU 输入", "各路电源好信号 LED 指示"]},
+    "终端电阻": {"dom": "com", "p": ["RS485 总线两端加 120 欧终端电阻", "CAN 总线终端电阻 120 欧"]},
+    "地址选择": {"dom": "dig", "p": ["拨码开关做 I2C 地址选择", "A0/A1 引脚设不同器件地址"]},
 }
 
 DOM_BY_GROUP = collections.defaultdict(list)
@@ -527,6 +545,121 @@ def synth_generate_long(n: int, rng: random.Random, seen: set) -> list[dict]:
     return out
 
 
+def build_real_skeleton(real_rows: list[dict]) -> dict:
+    """从 v3.4 真实功能样本提取句式骨架（v3.8）。
+
+    v3.7 的合成样本是「画一个{dom}，功能有：其中…；并且…」短模板，
+    平均 60 字；真实样本是 100~300 字完整设计段落，模型在合成卷上
+    0.945、真实卷上 0.538 就是分布错配。这里从真实语料抽：
+
+      - opens：段落开头句（前 1~2 句，含芯片/电压/目标板）
+      - mids：句中芯片/元件/功能描述片段
+      - tails：结尾要求（引出/测试点/封装/布局）
+
+    生成时用真实参数池填槽，长度天然贴近真实。
+    """
+    opens, mids, tails = [], [], []
+    for r in real_rows:
+        if r.get("task") != "classify_features":
+            continue
+        text = r["messages"][-2]["content"].strip()
+        sents = [s for s in re.split(r"[。；\n]+", text) if s.strip()]
+        if not sents:
+            continue
+        opens.append(sents[0][:120])
+        mids += [s[:120] for s in sents[1:-1] if 12 <= len(s) <= 120]
+        if len(sents) > 1:
+            tails.append(sents[-1][:120])
+    # 去掉纯编号/标点片段
+    mids = [s for s in mids if len(re.findall(r"[\u4e00-\u9fa5]{2,}", s)) >= 2]
+    return {"opens": opens or ["设计一个{dom}。"],
+            "mids": mids or ["用{chip}实现。"],
+            "tails": tails or ["留出测试点。"]}
+
+
+def synth_features_real(n: int, rng: random.Random, seen: set, skeleton: dict,
+                        vocab: dict) -> list[dict]:
+    """v3.8：基于真实句式骨架的功能词合成，gold 过词表归一。"""
+    groups = list(DOM_BY_GROUP)
+    out = []
+    tries = 0
+    while len(out) < n and tries < n * 60:
+        tries += 1
+        main = rng.choice(groups)
+        words = [rng.choice(DOM_BY_GROUP[main]) for _ in range(rng.randint(2, 4))]
+        others = [g for g in groups if g != main]
+        words += [rng.choice(DOM_BY_GROUP[rng.choice(others)]) for _ in range(rng.randint(0, 2))]
+        words = list(dict.fromkeys(words))
+        if not words:
+            continue
+        gold = [canon_feature(w, vocab) for w in words]
+        gold = list(dict.fromkeys(x for x in gold if x))
+
+        # 开头：真实开头句 + 拼接功能片段（替换一部分参数槽）
+        text = fill(rng.choice(skeleton["opens"]), rng)
+        segs = []
+        for w in words:
+            meta = FEATURE_PHRASES.get(w)
+            if not meta:
+                continue
+            segs.append(fill(rng.choice(meta["p"]), rng))
+        if segs:
+            text += "具体功能上，" + "；".join(segs) + "。"
+        # 中段：抽 1~2 条真实句中片段，增加真实语料的密度
+        if skeleton["mids"] and rng.random() < 0.85:
+            text += fill(rng.choice(skeleton["mids"]), rng) + "。"
+        if skeleton["tails"] and rng.random() < 0.7:
+            text += fill(rng.choice(skeleton["tails"]), rng) + "。"
+        text = re.sub(r"。{2,}", "。", text).strip()
+        if len(text) < 70 or text in seen:
+            continue
+        seen.add(text)
+        out.append(row("classify_features", text, {"features": gold}))
+    return out
+
+
+def augment_real_paraphrase(real_rows: list[dict], n: int, rng: random.Random,
+                            seen: set) -> list[dict]:
+    """真实样本器件级改写增强（v3.8 第二轮）：保留真实句式与 gold，
+    只把文中器件型号换成同类器件——教模型「24C02 / EEPROM / FRAM 都是码库存储」
+    这类概念映射。gold 不变，属于弱监督增强，不改变语义。
+    """
+    swaps = {
+        "EEPROM": ["EEPROM", "24C02", "24C64", "AT24C512"],
+        "24C02": ["24C02", "24C64", "EEPROM"],
+        "SD_Card": ["SD_Card", "TF 卡", "SD 卡"],
+        "SSD1306": ["SSD1306", "OLED 屏", "0.96 寸 OLED"],
+        "OLED": ["OLED", "OLED 屏", "SSD1306"],
+        "AMS1117": ["AMS1117", "AMS1117-3.3", "AP2112K"],
+        "LM2596": ["LM2596", "MP1584", "XL4015"],
+        "STM32F103": ["STM32F103", "STM32F407", "ATmega328P"],
+        "MAX485": ["MAX485", "MAX3485", "SP3485"],
+        "74HC595": ["74HC595", "74HC164", "74HC594"],
+    }
+    out = []
+    pool = [r for r in real_rows if r.get("task") == "classify_features"
+            and len(r["messages"][-2]["content"]) >= 60]
+    if not pool:
+        return out
+    tries = 0
+    while len(out) < n and tries < n * 20:
+        tries += 1
+        r = rng.choice(pool)
+        text = r["messages"][-2]["content"]
+        changed = text
+        for old, cands in swaps.items():
+            if old in changed:
+                changed = changed.replace(old, rng.choice(cands))
+        if changed == text or changed in seen:
+            continue
+        seen.add(changed)
+        out.append({"task": "classify_features", "source": "real-paraphrase",
+                    "messages": [r["messages"][0],
+                                 {"role": "user", "content": changed},
+                                 r["messages"][-1]]})
+    return out
+
+
 def canon_jsonl(rows: list[dict], vocab: dict) -> tuple[list[dict], int]:
     changed = 0
     for r in rows:
@@ -560,9 +693,15 @@ def main() -> int:
     ap.add_argument("--eval-src", default=os.path.join(data_dir, "distill_eval.jsonl"))
     ap.add_argument("--intent-min", type=int, default=70)
     ap.add_argument("--features-target", type=int, default=500)
+    ap.add_argument("--features-paraphrase", type=int, default=200,
+                    help="v3.8 真实样本器件级改写增强条数（gold 不变，教概念映射）")
     ap.add_argument("--intent-eval-per", type=int, default=8)
     ap.add_argument("--features-eval", type=int, default=30)
     ap.add_argument("--generate-long", type=int, default=80)
+    ap.add_argument("--features-eval-real", type=int, default=10,
+                    help="v3.8 真实骨架合成 eval 条数（默认 10，gate 只看真实原始集）")
+    ap.add_argument("--skeleton-src", default=os.path.join(data_dir, "distill_train.v34.bak.jsonl"),
+                    help="真实句式骨架来源（默认 v3.4 原始训练集）")
     ap.add_argument("--seed", type=int, default=37)
     args = ap.parse_args()
 
@@ -606,11 +745,29 @@ def main() -> int:
         add_t += got
         print("  intent %-9s 现有 %3d → 补 %3d" % (label, have.get(label, 0), len(got)))
 
-    # 功能补齐（train）
+    # 功能补齐（train）—— v3.8：真实句式骨架合成，避免模板分布错配
     n_feat = sum(1 for r in train if r.get("task") == "classify_features")
     need_f = max(0, args.features_target - n_feat)
-    got_f = synth_features(need_f, rng, seen_t)
-    print("  features 现有 %3d → 补 %3d" % (n_feat, len(got_f)))
+    if os.path.isfile(args.skeleton_src):
+        real_rows = [json.loads(l) for l in open(args.skeleton_src, encoding="utf-8") if l.strip()]
+        skeleton = build_real_skeleton(real_rows)
+        got_f = synth_features_real(need_f, rng, seen_t, skeleton, vocab)
+        print("  features 现有 %3d → 补 %3d（真实句式骨架：opens %d / mids %d / tails %d）"
+              % (n_feat, len(got_f), len(skeleton["opens"]), len(skeleton["mids"]),
+                 len(skeleton["tails"])))
+    else:
+        got_f = synth_features(need_f, rng, seen_t)
+        print("  features 现有 %3d → 补 %3d（模板池，骨架文件缺失）" % (n_feat, len(got_f)))
+
+    # v3.8 第二轮：真实样本器件级改写（保留真实句式与 gold，教「器件名→概念」映射）
+    real_paraphrase = []
+    if args.features_paraphrase:
+        real_src = args.skeleton_src if os.path.isfile(args.skeleton_src) else args.src
+        if os.path.isfile(real_src):
+            real_rows = [json.loads(l) for l in open(real_src, encoding="utf-8") if l.strip()]
+            real_paraphrase = augment_real_paraphrase(
+                real_rows, args.features_paraphrase, rng, seen_t)
+            print("  features 真实改写 +%d（器件级替换，gold 不变）" % len(real_paraphrase))
 
     # v3.7 补漏：长句多器件 generate（评估发现该形态误判集中）
     n_gen = sum(1 for r in train if r.get("task") == "classify_intent"
@@ -625,9 +782,13 @@ def main() -> int:
     add_e = []
     for label in INTENT_LABELS:
         add_e += synth_intent(label, _INTENT_EVAL, args.intent_eval_per, rng, seen_e)
-    add_e += synth_features(args.features_eval, rng, seen_e, eval_pool=True)
+    # v3.8：合成 eval 只留少量做「泛化观察」，gate 固定用原始真实集
+    add_e += synth_features_real(args.features_eval_real, rng, seen_e, skeleton, vocab) \
+        if os.path.isfile(args.skeleton_src) else \
+        synth_features(args.features_eval, rng, seen_e, eval_pool=True)
     # 泄漏检查按 (task, text)；文本级交叉只报告不阻断
-    synth_t = {(r.get("task"), r["messages"][-2]["content"]) for r in add_t + got_f}
+    synth_t = {(r.get("task"), r["messages"][-2]["content"])
+               for r in add_t + got_f + real_paraphrase}
     synth_e = {(r.get("task"), r["messages"][-2]["content"]) for r in add_e}
     bad_overlap = synth_t & synth_e
     text_overlap = ({t for _, t in synth_t} & {t for _, t in synth_e}) | \
@@ -639,6 +800,8 @@ def main() -> int:
     for r in add_t:
         train.append(r)
     for r in got_f:
+        train.append(r)
+    for r in real_paraphrase:
         train.append(r)
     for r in add_e:
         ev.append(r)
