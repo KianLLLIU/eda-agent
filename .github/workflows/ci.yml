@@ -63,6 +63,12 @@ jobs:
       - name: Local model backend tests
         run: python tests/test_local_backend.py
 
+      - name: Batch drawing tests
+        run: python tests/test_batch.py
+
+      - name: Report export tests
+        run: python tests/test_report.py
+
       - name: Rate limit / quota unit tests
         run: python tests/test_limits.py
 

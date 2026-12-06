@@ -28,6 +28,8 @@ import time
 import uuid
 import zipfile
 
+from urllib.parse import quote
+
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse,
@@ -37,8 +39,9 @@ from pydantic import BaseModel, Field
 
 from . import auth as auth_mod
 from . import backup as backup_mod
+from . import batch as batch_mod
 from . import config, kicad_detect, limits as limits_mod, offline_library
-from . import metrics as metrics_mod, workspace as ws
+from . import metrics as metrics_mod, report_pdf, workspace as ws
 from .agent import (
     generate_design_json,
     apply_revision,
@@ -1436,6 +1439,151 @@ def app_info():
         "data_dir": config.USER_DATA_DIR,
         "output_dir": config.OUTPUT_DIR,
     }
+
+
+class ReportExportRequest(BaseModel):
+    session_id: str | None = Field(None, description="会话 id；空则用当前会话")
+    title: str = Field("", description="报告标题（可选）")
+
+
+@app.post("/api/report/export")
+def report_export(req: ReportExportRequest, request: Request):
+    """导出单板报告：优先 PDF（本机 Chrome/Edge 打印），否则回退单文件 HTML。"""
+    _require(request, "viewer")
+    sid = req.session_id or STORE._current_id
+    conv = STORE.get(sid) if sid else None
+    if conv is None or not conv.design:
+        raise HTTPException(status_code=400, detail="该会话还没有设计，先出一版再导出")
+    # 用会话里最后一次结果包（含 score/selfcheck/svg）；没有就现场组装一次
+    result = getattr(conv, "last_result", None)
+    if not result:
+        requirement = conv.title or ""
+        result = assemble_result(conv.design, requirement, "cached", "intermediate",
+                                 "classic", project_name=conv.project_name,
+                                 session=conv.id)
+    title = req.title or ("EDA Agent 设计报告 · %s" % (conv.title or "未命名"))
+    info = report_pdf.export_report(
+        [{"result": result, "requirement": conv.title or ""}],
+        slug=_slugify(conv.title or "report"), title=title,
+        subtitle="需求原文：%s" % (conv.title or ""))
+    auth_mod.audit(_owner(request), "report_export", target=sid,
+                   detail=info["mode"], ip=_client_ip(request))
+    return {"ok": True, "session_id": sid, **info,
+            "download_url": "/api/report/download?name=%s" % quote(info["name"])}
+
+
+@app.get("/api/report/download")
+def report_download(name: str):
+    """按文件名下载报告（限定在 reports 目录内，防目录穿越）。"""
+    raw = str(name or "")
+    # 显式挡掉路径分隔符与上跳，比 basename 默默擦掉更诚实（用户能看出被拒了）
+    if not raw or any(ch in raw for ch in ("/", "\\", "..")):
+        raise HTTPException(status_code=400, detail="文件名不合法")
+    base = os.path.basename(raw)
+    if not base.lower().endswith((".pdf", ".html")):
+        raise HTTPException(status_code=400, detail="文件名不合法")
+    path = os.path.join(config.OUTPUT_DIR, "reports", base)
+    if not os.path.isfile(path):
+        raise HTTPException(status_code=404, detail="报告不存在")
+    mt = "application/pdf" if base.lower().endswith(".pdf") else "text/html; charset=utf-8"
+    return FileResponse(path, filename=base, media_type=mt)
+
+
+@app.post("/api/batch/{batch_id}/report")
+def batch_report(batch_id: str, request: Request):
+    """把整批成功项合成一份报告（每块板一页）。"""
+    info = batch_mod.summary(batch_id)
+    if not info:
+        raise HTTPException(status_code=404, detail="批量任务不存在")
+    boards = []
+    for it in info["items"]:
+        if it["status"] != "succeeded":
+            continue
+        job = job_manager.get(it["job_id"])
+        inner = (job.result or {}).get("result") if job else None
+        if inner:
+            boards.append({"result": inner, "requirement": it["requirement"],
+                           "index": it["index"]})
+    if not boards:
+        raise HTTPException(status_code=400, detail="还没有成功的板子可出报告")
+    out = report_pdf.export_report(
+        boards, slug="batch_" + batch_id, title="EDA Agent 批量设计报告",
+        subtitle="批次 %s · %d 块板" % (batch_id, len(boards)))
+    auth_mod.audit(_owner(request), "batch_report", target=batch_id,
+                   detail="%d 块 · %s" % (len(boards), out["mode"]), ip=_client_ip(request))
+    return {"ok": True, "boards": len(boards), **out,
+            "download_url": "/api/report/download?name=%s" % quote(out["name"])}
+
+
+# ---------------------------------------------------------------------------
+# 四、v3.5 批量绘图
+# ---------------------------------------------------------------------------
+class BatchSubmitRequest(BaseModel):
+    """批量需求：可传多行文本，也可传数组。"""
+    text: str = Field("", description="多行需求，一行一条（# 开头视为注释）")
+    items: list[str] | None = Field(None, description="需求数组（与 text 合并）")
+    difficulty: str = Field("intermediate")
+    style: str = Field("classic")
+    use_llm: bool | None = Field(None)
+    project_prefix: str = Field("batch", description="工程名前缀，实际为 prefix_01 …")
+
+
+@app.post("/api/batch/submit")
+def batch_submit(req: BatchSubmitRequest, request: Request):
+    """提交一批需求：逐条入队，一次检查配额。"""
+    _require(request, "editor")
+    owner = _owner(request)
+    reqs = batch_mod.parse_requirements(req.text, req.items)
+    if not reqs:
+        raise HTTPException(status_code=400, detail="没有解析到有效需求（一行一条）")
+    try:
+        info = batch_mod.create_batch(reqs, owner, difficulty=req.difficulty,
+                                      style=req.style, use_llm=req.use_llm,
+                                      project_prefix=req.project_prefix or "batch")
+    except ValueError as e:
+        metrics_mod.inc("batch_rejected")
+        raise HTTPException(status_code=429 if "配额" in str(e) else 400,
+                            detail=str(e)) from e
+    metrics_mod.inc("batch_submitted")
+    auth_mod.audit(owner, "batch_submit", target=info["id"],
+                   detail="%d 条" % info["total"], ip=_client_ip(request))
+    return {"ok": True, **info}
+
+
+@app.get("/api/batch")
+def batch_list(request: Request, limit: int = 10):
+    owner = _owner(request)
+    # 管理员能看全部；其他人只看自己的
+    user = getattr(request.state, "user", None)
+    who = None if (user and user.get("role") == "admin") else owner
+    return {"ok": True, "batches": batch_mod.list_batches(who, limit)}
+
+
+@app.get("/api/batch/{batch_id}")
+def batch_detail(batch_id: str):
+    info = batch_mod.summary(batch_id)
+    if not info:
+        raise HTTPException(status_code=404, detail="批量任务不存在")
+    return {"ok": True, **info}
+
+
+@app.post("/api/batch/{batch_id}/cancel")
+def batch_cancel(batch_id: str, request: Request):
+    n = batch_mod.cancel_batch(batch_id)
+    auth_mod.audit(_owner(request), "batch_cancel", target=batch_id, detail=str(n),
+                   ip=_client_ip(request))
+    return {"ok": True, "cancelled": n}
+
+
+@app.get("/api/batch/{batch_id}/export")
+def batch_export(batch_id: str, request: Request):
+    path, info = batch_mod.export_zip(batch_id)
+    if not path:
+        raise HTTPException(status_code=400, detail=info.get("error", "无法打包"))
+    auth_mod.audit(_owner(request), "batch_export", target=batch_id,
+                   detail=info.get("name", ""), ip=_client_ip(request))
+    return FileResponse(path, filename=os.path.basename(path),
+                        media_type="application/zip")
 
 
 # ---------------------------------------------------------------------------
