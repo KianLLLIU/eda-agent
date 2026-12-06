@@ -1,11 +1,42 @@
 {
-  "cases": 132,
-  "samples": 447,
-  "train": 402,
-  "eval": 45,
-  "by_task": {
-    "extract_chips": 132,
-    "classify_features": 183,
-    "classify_intent": 132
-  }
+  "train": {
+    "samples": 1404,
+    "by_task": {
+      "classify_intent": 783,
+      "classify_features": 500,
+      "extract_chips": 121
+    },
+    "by_intent": {
+      "library": 72,
+      "help": 77,
+      "knowledge": 75,
+      "generate": 210,
+      "reset": 39,
+      "status": 76,
+      "revise": 90,
+      "template": 85,
+      "export": 59
+    }
+  },
+  "eval": {
+    "samples": 127,
+    "by_task": {
+      "classify_features": 49,
+      "classify_intent": 67,
+      "extract_chips": 11
+    },
+    "by_intent": {
+      "generate": 18,
+      "help": 5,
+      "template": 4,
+      "export": 4,
+      "knowledge": 8,
+      "revise": 9,
+      "status": 7,
+      "reset": 4,
+      "library": 8
+    }
+  },
+  "vocab_version": "3.7",
+  "seed": 37
 }

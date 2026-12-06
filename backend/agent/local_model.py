@@ -31,12 +31,19 @@ import threading
 from typing import Any, Callable
 
 _SYSTEM = {
-    "extract_chips": "只输出 JSON：{\"chips\":[\"型号\", ...]}，不要解释。",
-    "classify_features": "只输出 JSON：{\"features\":[\"功能\", ...]}，不要解释。",
-    "classify_intent": "只输出 JSON：{\"intent\":\"generate|revise|question|chat\"}，不要解释。",
+    # v3.7：与训练数据 system 提示词逐字一致（不一致会显著拉低效果，
+    # v3.4 的意图提示词还是旧 4 类标签，实测拖累 intent 准确率）
+    "extract_chips": "你是电路需求解析器。只输出 JSON：{\"chips\":[\"型号\", ...]}，不要解释，不要编造需求中未出现的型号。",
+    "classify_features": "你是电路功能解析器。只输出 JSON：{\"features\":[\"功能\", ...]}，功能用简短中文名词，不要解释。",
+    "classify_intent": "你是对话意图分类器。只输出 JSON：{\"intent\":\"generate|revise|status|help|knowledge|export|reset|template|library\"}，不要解释。",
 }
 _KEY = {"extract_chips": "chips", "classify_features": "features",
         "classify_intent": "intent"}
+
+# v3.7：意图白名单（与 nlu.INTENTS 对齐；library 语义最近的是查模板，向上映射）
+_INTENT_ALLOWED = {"generate", "revise", "status", "help", "knowledge",
+                   "export", "reset", "template", "library"}
+_INTENT_MAP = {"library": "template", "chat": "generate", "question": "knowledge"}
 
 
 def parse_json(text: str) -> dict | None:
@@ -157,7 +164,7 @@ class TransformersBackend:
 
 
 class LocalRouter:
-    """置信度门控的本地模型路由器。"""
+    """置信度门控的本地模型路由器（v3.7 支持按任务覆盖阈值）。"""
 
     def __init__(self, predict_fn: Callable[[str, str], Any] | None = None,
                  threshold: float = 0.75):
@@ -167,6 +174,16 @@ class LocalRouter:
         self._backend = None
         self._lock = threading.Lock()
         self.enabled = bool(predict_fn) or os.environ.get("EDA_AGENT_USE_LOCAL_MODEL") == "1"
+
+    def threshold_for(self, task: str) -> float:
+        """任务级阈值：EDA_AGENT_LOCAL_THRESHOLD_INTENT 等优先，否则用全局。"""
+        suffix = {"extract_chips": "CHIPS", "classify_features": "FEATURES",
+                  "classify_intent": "INTENT"}.get(task, task.upper())
+        raw = os.environ.get("EDA_AGENT_LOCAL_THRESHOLD_" + suffix, "")
+        try:
+            return float(raw) if raw else self.threshold
+        except ValueError:  # noqa: BLE001
+            return self.threshold
 
     # -- 后端选择 --
     def backend(self) -> TransformersBackend | None:
@@ -230,7 +247,7 @@ class LocalRouter:
         elif key and not data.get(key):
             conf = min(conf, 0.4)
         return {"result": data, "confidence": round(conf, 3),
-                "accepted": conf >= self.threshold}
+                "accepted": conf >= self.threshold_for(task)}
 
     def extract_chips(self, text: str) -> list[str]:
         pred = self.predict("extract_chips", text)
@@ -242,13 +259,23 @@ class LocalRouter:
         pred = self.predict("classify_intent", text)
         if not pred or not pred["accepted"]:
             return None
-        return pred["result"].get("intent")
+        intent = str(pred["result"].get("intent", "")).strip().lower()
+        # 先做旧标签兼容映射（chat/question），再校验白名单
+        intent = _INTENT_MAP.get(intent, intent)
+        if intent not in _INTENT_ALLOWED:
+            return None
+        return intent
 
     def classify_features(self, text: str) -> list[str]:
         pred = self.predict("classify_features", text)
         if not pred or not pred["accepted"]:
             return []
-        return [str(x) for x in (pred["result"].get("features") or [])]
+        # v3.7：输出经统一功能词表归一（训练标注与线上共用 backend.features）
+        try:
+            from ..features import normalize_features
+            return normalize_features(pred["result"].get("features") or [])
+        except Exception:  # noqa: BLE001
+            return [str(x) for x in (pred["result"].get("features") or [])]
 
     def status(self) -> dict:
         be = self.backend()

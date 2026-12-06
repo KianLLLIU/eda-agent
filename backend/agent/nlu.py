@@ -514,7 +514,12 @@ def is_knowledge_question(text: str, has_design: bool = False) -> bool:
 
 
 def classify_intent(text: str, has_design: bool = False) -> dict:
-    """加权意图分类，返回 {name, label, score, confidence, matched}"""
+    """加权意图分类，返回 {name, label, score, confidence, matched}
+
+    v3.7：规则低置信（无关键词命中的 fallback 或 conf < 0.62）时，
+    让本地小模型补充判定（同样要过置信度门控），本地命中且意图
+    在规则集内才采纳——规则强命中仍然优先，避免小模型反噬主链路。
+    """
     norm = _normalize(text)
     scores: dict[str, dict] = {}
     for spec in INTENTS:
@@ -563,6 +568,22 @@ def classify_intent(text: str, has_design: bool = False) -> dict:
     if best.get("fallback"):
         conf = 0.55
     best["confidence"] = round(min(conf, 0.98), 2)
+
+    # v3.7：本地小模型兜底（低置信时才问；接受仍需过其自身置信度门控）
+    low_conf = bool(best.get("fallback")) or best["confidence"] < 0.62
+    if low_conf:
+        try:
+            from .local_model import local_router
+            local_intent = local_router.classify_intent(text)
+        except Exception:  # noqa: BLE001
+            local_intent = None
+        if local_intent:
+            spec = next((s for s in INTENTS if s["name"] == local_intent), None)
+            if spec is not None:
+                best = {"name": spec["name"], "label": spec["label"],
+                        "score": 1, "matched": ["local_model"],
+                        "source": "local_model", "confidence": best["confidence"]}
+                best["confidence"] = 0.75
     return best
 
 
@@ -679,6 +700,23 @@ def analyze(text: str, has_design: bool = False) -> dict:
     entities = extract_entities(text)
     tpl_name, tpl_candidates = match_template(text)
 
+    # v3.7：本地小模型功能词抽取（输出已经过统一词表归一）。
+    # 与规则关键词取并集：规则词保留原有权重，本地词以较低权重并入，
+    # 供需求档案、模板匹配和评分参考。失败静默跳过，不拖累主链路。
+    local_features: list[str] = []
+    try:
+        from .local_model import local_router
+        local_features = local_router.classify_features(text)
+    except Exception:  # noqa: BLE001
+        local_features = []
+    if local_features:
+        known = {(k["term"], k["category"]) for k in keywords}
+        for term in local_features:
+            if (term, "功能") not in known:
+                keywords.append({"term": term, "category": "功能", "weight": 2,
+                                 "source": "local_model"})
+                known.add((term, "功能"))
+
     # v2.8：口语化场景推理——用户说生活语言（"起夜怕黑"）也能推断出电路需求。
     # 推断结果并入关键词/实体，让跨轮档案和模板匹配都能"听懂"。
     from . import colloquial
@@ -717,6 +755,7 @@ def analyze(text: str, has_design: bool = False) -> dict:
         "normalized": norm,
         "intent": intent,
         "keywords": keywords,
+        "local_features": local_features,
         "entities": entities,
         "template": {"best": tpl_name, "candidates": tpl_candidates},
         "colloquial": colloquial.summary(text) if colloquial_hits else "",

@@ -136,6 +136,11 @@ def main() -> int:
     per_task: dict[str, dict] = {}
     details = []
     t0 = time.time()
+    try:
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+        from backend.features import normalize_features as _canon_list
+    except Exception:  # noqa: BLE001
+        _canon_list = None
     for i, r in enumerate(rows, 1):
         msgs = r["messages"]
         task = r.get("task", "unknown")
@@ -180,6 +185,10 @@ def main() -> int:
         elif task == "classify_features":
             ps = norm_set(pred.get("features") if pred else [])
             gs = norm_set(gold.get("features"))
+            if _canon_list is not None:
+                # 词表归一后比较（与训练标注、线上后处理同一口径）
+                ps = norm_set(_canon_list(sorted(ps)))
+                gs = norm_set(_canon_list(sorted(gs)))
             p, rc, f1 = set_prf(ps, gs)
             stat["p"] += p; stat["r"] += rc; stat["f1"] += f1
             fp, fr, ff = set_prf_fuzzy(ps, gs)
@@ -231,8 +240,8 @@ def main() -> int:
     lines = ["# 本地小模型评测报告", "",
              "- 基座：`%s`" % args.model, "- 适配器：`%s`" % args.adapter,
              "- 样本：%d 条　耗时：%.1fs　设备：%s" % (len(rows), payload["seconds"], payload["gpu"]),
-             "", "| 任务 | 样本 | JSON 可解析 | 平均置信度 | P | R | F1 | 准确率 | 门槛 | 结论 |",
-             "|---|---|---|---|---|---|---|---|---|---|"]
+             "", "| 任务 | 样本 | JSON 可解析 | 平均置信度 | P | R | F1 | 模糊F1 | 准确率 | 门槛 | 结论 |",
+             "|---|---|---|---|---|---|---|---|---|---|---|"]
     for task, s in summary.items():
         v = verdict.get(task, {})
         lines.append("| %s | %d | %.1f%% | %.2f | %.3f | %.3f | %.3f | %.3f | %.3f | %s≥%.2f | %s |" % (
