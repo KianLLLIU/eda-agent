@@ -38,6 +38,7 @@ jobs:
           python tests/test_auth.py
           python tests/test_sync_server.py
           python tests/test_metrics.py
+          python tests/test_local_backend.py
           python tests/test_limits.py
           python tests/test_backup.py
           python tests/ci_smoke.py

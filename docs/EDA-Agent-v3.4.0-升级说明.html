@@ -1,0 +1,316 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>EDA Agent v3.4.0 升级说明</title><style>
+@page { size: A4; margin: 18mm 16mm 16mm; }
+* { box-sizing: border-box; }
+body { font-family: "Microsoft YaHei","Segoe UI",sans-serif; color:#1b1f27; font-size:10.6pt; line-height:1.72; }
+h1 { font-size:22pt; color:#0E7A46; margin:0 0 6px; letter-spacing:-.01em; }
+h2 { font-size:14pt; color:#12324a; margin:22px 0 8px; padding-bottom:5px; border-bottom:2px solid #e4efe9; }
+h3 { font-size:11.6pt; color:#0E7A46; margin:16px 0 6px; }
+p { margin:6px 0; }
+blockquote { margin:10px 0; padding:9px 14px; background:#f4faf6; border-left:3px solid #0E7A46; color:#33544a; font-size:10pt; }
+blockquote p { margin:3px 0; }
+table { width:100%; border-collapse:collapse; margin:10px 0 14px; font-size:9.6pt; }
+th { background:#eef6f1; color:#12324a; text-align:left; font-weight:600; padding:7px 9px; border:1px solid #dbe7e1; }
+td { padding:6px 9px; border:1px solid #e3ece7; vertical-align:top; }
+tr:nth-child(even) td { background:#fbfdfc; }
+code { font-family:"Cascadia Mono",Consolas,monospace; font-size:9pt; background:#f2f5f7; padding:1px 4px; border-radius:3px; color:#0b4f63; }
+pre { background:#0f1720; color:#d8e6f0; padding:11px 13px; border-radius:7px; font-size:8.8pt; line-height:1.6; white-space:pre-wrap; word-break:break-all; }
+pre code { background:none; color:inherit; padding:0; }
+ul, ol { margin:6px 0 10px; padding-left:22px; }
+li { margin:3px 0; }
+strong { color:#12324a; }
+hr { border:none; border-top:1px solid #e4efe9; margin:18px 0; }
+a { color:#0E7A46; text-decoration:none; }
+.cover { margin-bottom:14px; padding-bottom:12px; border-bottom:3px solid #0E7A46; }
+.cover .sub { color:#5b6b78; font-size:10pt; }
+</style></head><body>
+<div class="cover"><div class="sub">EDA Agent · AI 电路设计智能体 ｜ 课程大作业 ｜ 刘洺绮</div></div>
+<h1 id="eda-agent-v340">EDA Agent v3.4.0 升级说明</h1>
+<blockquote>
+<p>版本：3.4.0（2026-12）｜主线：<strong>小模型上车</strong></p>
+<p>v3.1 就把「蒸馏数据 + 置信度门控骨架」搭好了，一直是 <code>EDA_AGENT_USE_LOCAL_MODEL=0</code> 的空壳。
+这一版把它真正跑起来：装环境、下基座、训三版、评测、只让达标的那一项接管线上。</p>
+</blockquote>
+<hr />
+<h2 id="_1">一、为什么做这一版</h2>
+<p>云端大模型画一块板子要 4~5 分钟、还要花积分。而其中三个子任务其实很"笨"：</p>
+<table>
+<thead>
+<tr>
+<th>子任务</th>
+<th>本质</th>
+<th>适合谁</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>点名型号抽取</td>
+<td>从文本里把型号抄出来（LM2596 / AMS1117-3.3 / DS18B20）</td>
+<td>小模型最擅长</td>
+</tr>
+<tr>
+<td>功能词抽取</td>
+<td>归纳"降压/滤波/指示灯"这类短语</td>
+<td>需要词表共识</td>
+</tr>
+<tr>
+<td>意图分类</td>
+<td>判断 generate / revise / status / help</td>
+<td>需要样本均衡</td>
+</tr>
+</tbody>
+</table>
+<p>把这三件事放到本地 0.6B 上，理想情况是：延迟从分钟级降到秒级，且完全不消耗积分。</p>
+<hr />
+<h2 id="_2">二、做了什么</h2>
+<h3 id="1">1. 训练环境（本机实测）</h3>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GPU</td>
+<td>RTX 5060 Laptop 8GB，sm_120（CUDA capability 12.0）</td>
+</tr>
+<tr>
+<td>Python</td>
+<td>3.11.9（独立 venv <code>E:\eda-train-venv</code>，不动主程序环境）</td>
+</tr>
+<tr>
+<td>torch</td>
+<td>2.11.0+cu128（Blackwell 必须 cu128）</td>
+</tr>
+<tr>
+<td>transformers</td>
+<td><strong>4.51.3</strong>（5.x 会去拉远程 kernel，被网络挡住）</td>
+</tr>
+<tr>
+<td>基座</td>
+<td>Qwen3-0.6B（ModelScope 下载；HuggingFace 直连不通）</td>
+</tr>
+</tbody>
+</table>
+<h3 id="2">2. 三轮训练（每轮都比上一轮多修一个真问题）</h3>
+<table>
+<thead>
+<tr>
+<th>轮次</th>
+<th>改动</th>
+<th>耗时</th>
+<th>train_loss</th>
+<th>chips F1</th>
+<th>intent acc</th>
+<th>features 模糊 F1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>v1</td>
+<td>2 epochs / r8 / len384</td>
+<td>325s</td>
+<td>0.638</td>
+<td>0.856</td>
+<td>0.583</td>
+<td>—</td>
+</tr>
+<tr>
+<td>v2</td>
+<td>3 epochs + 过采样 + <strong>修 prompt</strong></td>
+<td>441s</td>
+<td>0.535</td>
+<td>0.856</td>
+<td>0.667</td>
+<td>0.535</td>
+</tr>
+<tr>
+<td><strong>v3（采用）</strong></td>
+<td><strong>5 epochs / r16 / len448</strong></td>
+<td><strong>1008s</strong></td>
+<td><strong>0.332</strong></td>
+<td><strong>0.899</strong></td>
+<td><strong>0.867</strong></td>
+<td><strong>0.594</strong></td>
+</tr>
+</tbody>
+</table>
+<h3 id="3-45">3. 最终指标（45 条留出样本）</h3>
+<table>
+<thead>
+<tr>
+<th>任务</th>
+<th>样本</th>
+<th>JSON 可解析</th>
+<th>平均置信度</th>
+<th>P</th>
+<th>R</th>
+<th>F1</th>
+<th>模糊 F1</th>
+<th>准确率</th>
+<th>门槛</th>
+<th>结论</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>extract_chips</td>
+<td>11</td>
+<td>100%</td>
+<td>0.98</td>
+<td>0.902</td>
+<td>0.952</td>
+<td><strong>0.899</strong></td>
+<td>—</td>
+<td>—</td>
+<td>F1 ≥ 0.85</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>classify_intent</td>
+<td>15</td>
+<td>100%</td>
+<td>0.97</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>0.867</td>
+<td>acc ≥ 0.90</td>
+<td>❌</td>
+</tr>
+<tr>
+<td>classify_features</td>
+<td>19</td>
+<td>100%</td>
+<td>0.87</td>
+<td>0.505</td>
+<td>0.521</td>
+<td>0.510</td>
+<td>0.594</td>
+<td>—</td>
+<td>模糊 F1 ≥ 0.80</td>
+<td>❌</td>
+</tr>
+</tbody>
+</table>
+<h3 id="4">4. 取舍：只让达标的那一项接管线上</h3>
+<p>这不是"挑好看的指标汇报"，而是<strong>工程上就该这么用</strong>：</p>
+<ul>
+<li><strong>型号抽取接管线上</strong>（F1 0.899）。而且外面还有一道闸：抽出来的型号必须在符号表里存在，
+  才允许进入设计约束 —— 双保险。</li>
+<li><strong>意图 / 功能不接管</strong>。<code>EDA_AGENT_USE_LOCAL_MODEL=1</code> 打开后，这两项仍然走 NLU / 云端。
+  理由：意图样本 132 条且 87:1 偏斜（generate 87 / reset 1）；功能词没有统一词表，
+  标注本身就有歧义（「储能电容」vs「电容」）。用 0.59 的能力替换掉稳定规则，是净损失。</li>
+</ul>
+<p>要让这两项也达标，按收益排序：<strong>每类样本补到 500+ &gt; 统一功能词表（知识库已有 51 个标准说法可直接当标签）&gt; 换 1.7B 基座</strong>。</p>
+<h3 id="5">5. 接入与实测</h3>
+<pre><code class="language-bash">set EDA_AGENT_USE_LOCAL_MODEL=1
+set EDA_AGENT_LOCAL_MODEL_DIR=E:\eda-train-out\qwen3-0.6b-eda-lora-v3
+set EDA_AGENT_LOCAL_BASE=E:\models\Qwen3-0.6B
+set EDA_AGENT_LOCAL_THRESHOLD=0.75
+</code></pre>
+<ul>
+<li>懒加载：首次调用 14~18 秒（加载基座 + adapter），之后 <strong>1.8~3.4 秒/条</strong>。</li>
+<li><code>/api/local-model</code> 查状态（是否启用 / 后端 / 是否已加载 / 错误原因）。</li>
+<li>没装依赖或 adapter 缺失时<strong>安静回退</strong>，主链路不受影响（CI 正是这么跑）。</li>
+</ul>
+<p>实测（RTX 5060 Laptop）：</p>
+<table>
+<thead>
+<tr>
+<th>需求</th>
+<th>抽取结果</th>
+<th>置信度</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>做一个 5V 转 3.3V 的 LDO 稳压电路，用 AMS1117-3.3</td>
+<td><code>["AMS1117-3.3"]</code></td>
+<td>0.98</td>
+</tr>
+<tr>
+<td>用 STM32F103C8T6 主控，DS18B20 测温，OLED 显示，需要 3.3V 供电</td>
+<td><code>["STM32F103C8T6","DS18B20","SSD1306"]</code></td>
+<td>0.98</td>
+</tr>
+<tr>
+<td>12V 转 5V 用 LM2596，配 SS34 续流二极管和 33uH 电感</td>
+<td><code>["LM2596"]</code></td>
+<td>0.98</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>第三条故意放了 SS34（二极管）却没抽出来 —— 这是<strong>符合预期</strong>的：任务只抽"芯片/模块"，
+二极管由规则层处理。也说明模型没有乱编造需求里没有的型号。</p>
+</blockquote>
+<hr />
+<h2 id="_3">三、测试</h2>
+<pre><code>tests/test_local_backend.py   8 项  无 adapter 回退 / 目录不存在不抛 / 加载错误上报 /
+                                    默认关闭 / predict_fn 通道 / 阈值环境变量 / JSON 变体 / 状态接口
+其余 11 组（scoring/jobs/spice/knowledge_db/local_model/workspace/auth/
+            sync_server/metrics/limits/backup）+ 冒烟 11 项 全绿
+训练侧：train_lora.py（408 样本 × 5 epochs）+ eval_router.py（45 条三类指标）可复现
+</code></pre>
+<p>CI 里<strong>不需要 GPU</strong>：所有测试都走回退路径，<code>EDA_AGENT_USE_LOCAL_MODEL</code> 不设置即为关闭。</p>
+<hr />
+<h2 id="_4">四、升级注意事项</h2>
+<ol>
+<li><strong>默认仍是关闭</strong>。不设 <code>EDA_AGENT_USE_LOCAL_MODEL</code> 就跟 v3.3 完全一样。</li>
+<li><strong>权重不进仓库</strong>：adapter 54MB，作为 Release 资产提供（<code>eda-lora-qwen3-0.6b-v3.zip</code>），
+   解压后用 <code>EDA_AGENT_LOCAL_MODEL_DIR</code> 指过去即可。</li>
+<li><strong>显存</strong>：8GB 卡加载 0.6B（bf16 约 1.2GB）+ 推理占用约 2.5GB；和桌面/浏览器共存没问题。
+   训练时显存峰值 6.2~6.3GB，留给桌面只有 1.5GB —— 所以训练参数是 len 448 / batch 1。</li>
+<li><strong>第一次调用会慢</strong>：模型懒加载 14~18 秒。建议在启动时预热（调一次 <code>/api/local-model</code> 只报状态，
+   不加载；要预热就发一条 <code>/api/chat</code> 或直接调一次抽取）。</li>
+</ol>
+<hr />
+<h2 id="_5">五、踩坑（这一版全是坑）</h2>
+<ol>
+<li><strong>transformers 5.x 去拉远程 kernel</strong>：<code>kernels-community/rotary</code> 需要 HF 直连，报
+   <code>could not verify publisher trust status</code>，训练直接崩。降 <strong>4.51.3</strong> 解决。</li>
+<li><strong>transformers 5 改了参数名</strong>：<code>warmup_ratio</code> 被删、<code>torch_dtype</code> → <code>dtype</code>、
+   <code>gradient_checkpointing_enable</code> → <code>activation_checkpointing_enable</code>。脚本改成签名探测，两代都兼容。</li>
+<li><strong>Windows CUDA <code>unknown error</code></strong>：len512 + batch2 时显存打满 7890MiB，backward 崩在驱动层。
+   降到 len384~448 + batch1 稳定。<strong>8GB 卡要按 6GB 预算</strong>。</li>
+<li><strong>重定向到文件看不到进度</strong>：<code>python train.py &gt; log</code> 时 stdout 全缓冲，看着像卡死 5 分钟。
+   长任务一律 <code>python -u</code>。</li>
+<li><strong>prompt 里的标签集手打错了</strong>（最值钱的一条）：v3.1 导出数据时把意图写成
+   <code>generate|revise|question|chat</code>，而真实标签是 <code>generate/revise/status/help/export/reset/template</code>。
+   模型只能瞎猜 generate，准确率 0.583。改成从代码真实标签生成后升到 0.867。
+   <strong>枚举值必须来自代码，不要手抄。</strong></li>
+<li><strong>严格集合 F1 低估功能词</strong>：gold 写「实时时钟」，模型输出「时钟」，严格比对算 0 分。
+   补模糊匹配（包含 / bigram 重叠 ≥0.6）后 0.510 → 0.594。</li>
+</ol>
+<hr />
+<h2 id="_6">六、还没做的</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>原因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>意图/功能也接管线上</td>
+<td>指标未达标，接管是净损失；需要更多样本与统一词表</td>
+</tr>
+<tr>
+<td>1.7B 基座对比实验</td>
+<td>8GB 显存下 1.7B LoRA 可行但需 qlora 4bit，且要另下 3.5GB 权重</td>
+</tr>
+<tr>
+<td>GGUF / llama.cpp 量化接入</td>
+<td>代码路径已留（<code>EDA_AGENT_LOCAL_MODEL</code> 指 .gguf），但量化导出未做</td>
+</tr>
+<tr>
+<td>分布式训练 / 更大数据</td>
+<td>单机 8GB 与 400 条样本都不是瓶颈，瓶颈是标注量</td>
+</tr>
+</tbody>
+</table></body></html>

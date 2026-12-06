@@ -23,7 +23,7 @@ from .. import config
 from . import nlu
 from . import dialogue
 
-VERSION = "3.3.0"
+VERSION = "3.4.0"
 
 
 def _kb_count() -> int:

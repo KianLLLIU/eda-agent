@@ -197,3 +197,35 @@
    改成 `quotas.json` 落盘 + 按日期分桶，跨天自动重置。
 5. **不要直接 copy 正在写的 SQLite**：备份知识库/账号库用 `VACUUM INTO` 取一致性快照，
    直接读字节可能拿到写了一半的页。
+
+---
+
+## 阶段 10：v3.4.0 小模型上车（2026-12）
+
+> v3.1 的蒸馏骨架一直是空壳，这版真装环境、真下基座、真训了三轮。
+
+- [x] 环境：独立 venv（E:/eda-train-venv，Python 3.11）+ torch 2.11.0+cu128（RTX 5060 sm_120 实测可用）
+      + transformers 4.51.3（5.x 会拉远程 kernel 被墙）+ peft/accelerate
+- [x] 基座：Qwen3-0.6B 从 ModelScope 下载到 E:/models（HF 直连不通）
+- [x] 训练：`training/train_lora.py`（只对 assistant 段算 loss、类别过采样、签名探测兼容 transformers 4/5）
+      v1 2ep/r8 → v2 3ep+balance+修 prompt → v3 5ep/r16/len448（1008s，train_loss 0.332）
+- [x] 评测：`training/eval_router.py`，三类指标 + JSON 可解析率 + 平均置信度；功能词加模糊匹配口径
+      最终：chips F1 **0.899** / intent acc 0.867 / features 模糊 F1 0.594
+- [x] 接入：`backend/agent/local_model.py` 加 TransformersBackend（懒加载、置信度用生成 token 平均对数概率、
+      失败安静回退）；`/api/local-model` 查状态；工作台运行状态显示
+- [x] 取舍：**只让 chips 接管线上**（外层符号表二次校验）；intent/features 保持门控不采纳
+- [x] 新增 8 项单测（test_local_backend），12 组回归 + 冒烟 11 项全绿；CI 接入
+- [x] 版本 3.3.0 → 3.4.0；docs 升级说明 + 评测报告；adapter 作为 Release 资产
+
+### 踩坑记录（本阶段）
+
+1. **transformers 5.x 拉远程 kernel**：`kernels-community/rotary` 需 HF 直连，报 trust 错误 → 降 4.51.3。
+2. **5.x 参数改名**：warmup_ratio 删除 / torch_dtype→dtype / gradient_checkpointing_enable 改名 →
+   脚本签名探测，两代兼容。
+3. **Windows CUDA unknown error**：len512+batch2 显存 7890MiB 打满后 backward 崩 → len448+batch1。
+4. **stdout 全缓冲骗人**：重定向到文件时看着像卡死 5 分钟，长任务一律 `python -u`。
+5. **prompt 标签集手打错**：意图标签写成 question|chat，真实是 status/help/export/reset/template
+   → 模型只会猜 generate（acc 0.583）→ 改为从代码生成后 0.867。
+6. **严格集合 F1 低估功能词**：补模糊匹配（包含/bigram≥0.6），0.510→0.594。
+7. **CI 编辑又踩缩进坑**：往 ci.yml 插 step 时 `- name:` 缩进错一格，YAML 崩。这次先 yaml.safe_load 校验再写回
+   （用带 pyyaml 的解释器，系统 python 没有）。

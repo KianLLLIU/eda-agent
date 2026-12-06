@@ -32,7 +32,11 @@ SYSTEM = {
                      "不要解释，不要编造需求中未出现的型号。",
     "classify_features": "你是电路功能解析器。只输出 JSON：{\"features\":[\"功能\", ...]}，"
                          "功能用简短中文名词，不要解释。",
-    "classify_intent": "你是对话意图分类器。只输出 JSON：{\"intent\":\"generate|revise|question|chat\"}，"
+    # v3.4：这里必须与 NLU 的真实意图名一致。v3.1 版写的是 generate|revise|question|chat，
+    # 跟数据里的 status/help/export/reset/template 对不上 —— 模型只能瞎猜成 generate，
+    # 评测准确率 0.583 就是这么来的（教训：prompt 里的枚举值必须来自代码而不是手打）。
+    "classify_intent": "你是对话意图分类器。只输出 JSON：{\"intent\":"
+                       "\"generate|revise|status|help|knowledge|export|reset|template|library\"}，"
                        "不要解释。",
 }
 
