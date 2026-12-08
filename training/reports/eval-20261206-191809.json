@@ -1,0 +1,1902 @@
+{
+ "model": "E:/models/Qwen3-0.6B",
+ "adapter": "E:/eda-train-out/qwen3-0.6b-eda-lora-v38",
+ "data": "training/data/distill_eval.jsonl",
+ "n": 107,
+ "seconds": 112.2,
+ "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU",
+ "summary": {
+  "classify_intent": {
+   "n": 67,
+   "json_ok_rate": 1.0,
+   "avg_conf": 0.992,
+   "precision": 0.0,
+   "recall": 0.0,
+   "f1": 0.0,
+   "accuracy": 0.851,
+   "fuzzy_precision": 0.0,
+   "fuzzy_recall": 0.0,
+   "fuzzy_f1": 0.0
+  },
+  "extract_chips": {
+   "n": 11,
+   "json_ok_rate": 1.0,
+   "avg_conf": 0.979,
+   "precision": 0.886,
+   "recall": 0.97,
+   "f1": 0.897,
+   "accuracy": 0.0,
+   "fuzzy_precision": 0.0,
+   "fuzzy_recall": 0.0,
+   "fuzzy_f1": 0.0
+  },
+  "classify_features": {
+   "n": 29,
+   "json_ok_rate": 1.0,
+   "avg_conf": 0.925,
+   "precision": 0.71,
+   "recall": 0.713,
+   "f1": 0.708,
+   "accuracy": 0.0,
+   "fuzzy_precision": 0.718,
+   "fuzzy_recall": 0.72,
+   "fuzzy_f1": 0.716
+  }
+ },
+ "by_group": {
+  "real": {
+   "extract_chips": {
+    "n": 11,
+    "json_ok_rate": 1.0,
+    "avg_conf": 0.979,
+    "precision": 0.886,
+    "recall": 0.97,
+    "f1": 0.897,
+    "accuracy": 0.0,
+    "fuzzy_precision": 0.0,
+    "fuzzy_recall": 0.0,
+    "fuzzy_f1": 0.0
+   },
+   "classify_intent": {
+    "n": 15,
+    "json_ok_rate": 1.0,
+    "avg_conf": 0.988,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "accuracy": 0.867,
+    "fuzzy_precision": 0.0,
+    "fuzzy_recall": 0.0,
+    "fuzzy_f1": 0.0
+   },
+   "classify_features": {
+    "n": 19,
+    "json_ok_rate": 1.0,
+    "avg_conf": 0.887,
+    "precision": 0.557,
+    "recall": 0.561,
+    "f1": 0.554,
+    "accuracy": 0.0,
+    "fuzzy_precision": 0.57,
+    "fuzzy_recall": 0.572,
+    "fuzzy_f1": 0.566
+   }
+  },
+  "synth": {
+   "classify_intent": {
+    "n": 52,
+    "json_ok_rate": 1.0,
+    "avg_conf": 0.993,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "accuracy": 0.846,
+    "fuzzy_precision": 0.0,
+    "fuzzy_recall": 0.0,
+    "fuzzy_f1": 0.0
+   },
+   "classify_features": {
+    "n": 10,
+    "json_ok_rate": 1.0,
+    "avg_conf": 0.997,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "accuracy": 0.0,
+    "fuzzy_precision": 1.0,
+    "fuzzy_recall": 1.0,
+    "fuzzy_f1": 1.0
+   }
+  }
+ },
+ "verdict": {
+  "extract_chips": {
+   "metric": "f1",
+   "need": 0.85,
+   "source": "real",
+   "got": 0.897,
+   "pass": true
+  },
+  "classify_features": {
+   "metric": "fuzzy_f1",
+   "need": 0.8,
+   "source": "real",
+   "got": 0.566,
+   "pass": false
+  },
+  "classify_intent": {
+   "metric": "accuracy",
+   "need": 0.9,
+   "source": "real",
+   "got": 0.867,
+   "pass": false
+  }
+ },
+ "details": [
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 0.999,
+   "json_ok": true,
+   "pred": {
+    "intent": "export"
+   },
+   "gold": {
+    "intent": "export"
+   },
+   "raw": "{\"intent\": \"export\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "export"
+   },
+   "gold": {
+    "intent": "export"
+   },
+   "raw": "{\"intent\": \"export\"}"
+  },
+  {
+   "task": "extract_chips",
+   "source": "real",
+   "conf": 0.967,
+   "json_ok": true,
+   "pred": {
+    "chips": [
+     "28BYJ-48",
+     "ULN2003"
+    ]
+   },
+   "gold": {
+    "chips": [
+     "ULN2003"
+    ]
+   },
+   "raw": "{\"chips\": [\"28BYJ-48\", \"ULN2003\"]}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "real",
+   "conf": 0.898,
+   "json_ok": true,
+   "pred": {
+    "intent": "status"
+   },
+   "gold": {
+    "intent": "help"
+   },
+   "raw": "{\"intent\": \"status\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "revise"
+   },
+   "gold": {
+    "intent": "revise"
+   },
+   "raw": "{\"intent\": \"revise\"}"
+  },
+  {
+   "task": "extract_chips",
+   "source": "real",
+   "conf": 0.991,
+   "json_ok": true,
+   "pred": {
+    "chips": [
+     "AD620",
+     "LM358",
+     "ADS1115",
+     "STM32F103"
+    ]
+   },
+   "gold": {
+    "chips": [
+     "AD620",
+     "LM358",
+     "ADS1115",
+     "STM32F103"
+    ]
+   },
+   "raw": "{\"chips\": [\"AD620\", \"LM358\", \"ADS1115\", \"STM32F103\"]}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "library"
+   },
+   "gold": {
+    "intent": "library"
+   },
+   "raw": "{\"intent\": \"library\"}"
+  },
+  {
+   "task": "classify_features",
+   "source": "synth-v3.7",
+   "conf": 0.998,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "指纹识别",
+     "气压检测",
+     "光照采集",
+     "多传感器"
+    ]
+   },
+   "gold": {
+    "features": [
+     "指纹识别",
+     "气压检测",
+     "光照采集",
+     "多传感器"
+    ]
+   },
+   "raw": "{\"features\": [\"指纹识别\", \"气压检测\", \"光照采集\", \"多传感器\"]}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "real",
+   "conf": 0.983,
+   "json_ok": true,
+   "pred": {
+    "intent": "generate"
+   },
+   "gold": {
+    "intent": "generate"
+   },
+   "raw": "{\"intent\": \"generate\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 0.989,
+   "json_ok": true,
+   "pred": {
+    "intent": "help"
+   },
+   "gold": {
+    "intent": "status"
+   },
+   "raw": "{\"intent\": \"help\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "knowledge"
+   },
+   "gold": {
+    "intent": "generate"
+   },
+   "raw": "{\"intent\": \"knowledge\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "knowledge"
+   },
+   "gold": {
+    "intent": "knowledge"
+   },
+   "raw": "{\"intent\": \"knowledge\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 0.981,
+   "json_ok": true,
+   "pred": {
+    "intent": "export"
+   },
+   "gold": {
+    "intent": "generate"
+   },
+   "raw": "{\"intent\": \"export\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "real",
+   "conf": 0.979,
+   "json_ok": true,
+   "pred": {
+    "intent": "generate"
+   },
+   "gold": {
+    "intent": "generate"
+   },
+   "raw": "{\"intent\": \"generate\"}"
+  },
+  {
+   "task": "extract_chips",
+   "source": "real",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "chips": [
+     "MAX30102"
+    ]
+   },
+   "gold": {
+    "chips": [
+     "MAX30102"
+    ]
+   },
+   "raw": "{\"chips\": [\"MAX30102\"]}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 0.996,
+   "json_ok": true,
+   "pred": {
+    "intent": "knowledge"
+   },
+   "gold": {
+    "intent": "knowledge"
+   },
+   "raw": "{\"intent\": \"knowledge\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "real",
+   "conf": 0.997,
+   "json_ok": true,
+   "pred": {
+    "intent": "generate"
+   },
+   "gold": {
+    "intent": "generate"
+   },
+   "raw": "{\"intent\": \"generate\"}"
+  },
+  {
+   "task": "classify_features",
+   "source": "real",
+   "conf": 0.99,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "人体感应"
+    ]
+   },
+   "gold": {
+    "features": [
+     "人体感应"
+    ]
+   },
+   "raw": "{\"features\": [\"人体感应\"]}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 0.997,
+   "json_ok": true,
+   "pred": {
+    "intent": "knowledge"
+   },
+   "gold": {
+    "intent": "knowledge"
+   },
+   "raw": "{\"intent\": \"knowledge\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "revise"
+   },
+   "gold": {
+    "intent": "revise"
+   },
+   "raw": "{\"intent\": \"revise\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "real",
+   "conf": 0.995,
+   "json_ok": true,
+   "pred": {
+    "intent": "generate"
+   },
+   "gold": {
+    "intent": "generate"
+   },
+   "raw": "{\"intent\": \"generate\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "library"
+   },
+   "gold": {
+    "intent": "library"
+   },
+   "raw": "{\"intent\": \"library\"}"
+  },
+  {
+   "task": "classify_features",
+   "source": "real",
+   "conf": 0.802,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "电机驱动",
+     "电流监测",
+     "PWM调速",
+     "AD采集"
+    ]
+   },
+   "gold": {
+    "features": [
+     "电机驱动",
+     "电流监测",
+     "使能控制",
+     "储能电容"
+    ]
+   },
+   "raw": "{\"features\": [\"电机驱动\", \"电流监测\", \"PWM调速\", \"AD采集\"]}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 0.996,
+   "json_ok": true,
+   "pred": {
+    "intent": "generate"
+   },
+   "gold": {
+    "intent": "generate"
+   },
+   "raw": "{\"intent\": \"generate\"}"
+  },
+  {
+   "task": "classify_features",
+   "source": "real",
+   "conf": 0.849,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "降压",
+     "运放调理",
+     "信号发生",
+     "LED指示"
+    ]
+   },
+   "gold": {
+    "features": [
+     "升降压",
+     "线性稳压",
+     "电源好信号",
+     "状态指示",
+     "滤波"
+    ]
+   },
+   "raw": "{\"features\": [\"降压\", \"运放调理\", \"信号发生\", \"LED指示\"]}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 0.956,
+   "json_ok": true,
+   "pred": {
+    "intent": "help"
+   },
+   "gold": {
+    "intent": "reset"
+   },
+   "raw": "{\"intent\": \"help\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "template"
+   },
+   "gold": {
+    "intent": "template"
+   },
+   "raw": "{\"intent\": \"template\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "real",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "status"
+   },
+   "gold": {
+    "intent": "status"
+   },
+   "raw": "{\"intent\": \"status\"}"
+  },
+  {
+   "task": "extract_chips",
+   "source": "real",
+   "conf": 0.999,
+   "json_ok": true,
+   "pred": {
+    "chips": [
+     "INA219"
+    ]
+   },
+   "gold": {
+    "chips": [
+     "INA219"
+    ]
+   },
+   "raw": "{\"chips\": [\"INA219\"]}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 0.976,
+   "json_ok": true,
+   "pred": {
+    "intent": "generate"
+   },
+   "gold": {
+    "intent": "generate"
+   },
+   "raw": "{\"intent\": \"generate\"}"
+  },
+  {
+   "task": "classify_features",
+   "source": "real",
+   "conf": 0.998,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "无线通信"
+    ]
+   },
+   "gold": {
+    "features": [
+     "无线通信"
+    ]
+   },
+   "raw": "{\"features\": [\"无线通信\"]}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "help"
+   },
+   "gold": {
+    "intent": "help"
+   },
+   "raw": "{\"intent\": \"help\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "real",
+   "conf": 0.997,
+   "json_ok": true,
+   "pred": {
+    "intent": "generate"
+   },
+   "gold": {
+    "intent": "generate"
+   },
+   "raw": "{\"intent\": \"generate\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "revise"
+   },
+   "gold": {
+    "intent": "revise"
+   },
+   "raw": "{\"intent\": \"revise\"}"
+  },
+  {
+   "task": "classify_features",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "三轴加速度",
+     "心电采集",
+     "基准源"
+    ]
+   },
+   "gold": {
+    "features": [
+     "三轴加速度",
+     "心电采集",
+     "基准源"
+    ]
+   },
+   "raw": "{\"features\": [\"三轴加速度\", \"心电采集\", \"基准源\"]}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "template"
+   },
+   "gold": {
+    "intent": "template"
+   },
+   "raw": "{\"intent\": \"template\"}"
+  },
+  {
+   "task": "classify_features",
+   "source": "real",
+   "conf": 0.959,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "三轴加速度",
+     "气压检测",
+     "实时时钟",
+     "无线通信"
+    ]
+   },
+   "gold": {
+    "features": [
+     "三轴加速度",
+     "气压检测",
+     "无线通信",
+     "码库存储",
+     "I2C"
+    ]
+   },
+   "raw": "{\"features\": [\"三轴加速度\", \"气压检测\", \"实时时钟\", \"无线通信\"]}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "real",
+   "conf": 0.997,
+   "json_ok": true,
+   "pred": {
+    "intent": "generate"
+   },
+   "gold": {
+    "intent": "generate"
+   },
+   "raw": "{\"intent\": \"generate\"}"
+  },
+  {
+   "task": "classify_features",
+   "source": "synth-v3.7",
+   "conf": 0.999,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "声光报警",
+     "使能控制",
+     "反馈",
+     "USB串口"
+    ]
+   },
+   "gold": {
+    "features": [
+     "声光报警",
+     "使能控制",
+     "反馈",
+     "USB串口"
+    ]
+   },
+   "raw": "{\"features\": [\"声光报警\", \"使能控制\", \"反馈\", \"USB串口\"]}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "export"
+   },
+   "gold": {
+    "intent": "export"
+   },
+   "raw": "{\"intent\": \"export\"}"
+  },
+  {
+   "task": "classify_features",
+   "source": "real",
+   "conf": 0.86,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "无线通信",
+     "有线通信",
+     "OLED显示",
+     "温湿度采集",
+     "双电源"
+    ]
+   },
+   "gold": {
+    "features": [
+     "无线通信",
+     "以太网",
+     "温湿度采集",
+     "继电器控制",
+     "码库存储"
+    ]
+   },
+   "raw": "{\"features\": [\"无线通信\", \"有线通信\", \"OLED显示\", \"温湿度采集\", \"双电源\"]}"
+  },
+  {
+   "task": "classify_features",
+   "source": "real",
+   "conf": 0.862,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "OLED显示",
+     "I2C",
+     "地址选择",
+     "非易失存储",
+     "双显示"
+    ]
+   },
+   "gold": {
+    "features": [
+     "I2C",
+     "地址选择",
+     "码库存储",
+     "OLED显示",
+     "跳线配置"
+    ]
+   },
+   "raw": "{\"features\": [\"OLED显示\", \"I2C\", \"地址选择\", \"非易失存储\", \"双显示\"]}"
+  },
+  {
+   "task": "extract_chips",
+   "source": "real",
+   "conf": 0.86,
+   "json_ok": true,
+   "pred": {
+    "chips": [
+     "S8050",
+     "Buzzer",
+     "LED",
+     "Microcontroller"
+    ]
+   },
+   "gold": {
+    "chips": [
+     "S8050"
+    ]
+   },
+   "raw": "{\"chips\": [\"S8050\", \"Buzzer\", \"LED\", \"Microcontroller\"]}"
+  },
+  {
+   "task": "classify_features",
+   "source": "real",
+   "conf": 0.998,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "电池保护"
+    ]
+   },
+   "gold": {
+    "features": [
+     "电池均衡"
+    ]
+   },
+   "raw": "{\"features\": [\"电池保护\"]}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "library"
+   },
+   "gold": {
+    "intent": "library"
+   },
+   "raw": "{\"intent\": \"library\"}"
+  },
+  {
+   "task": "extract_chips",
+   "source": "real",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "chips": [
+     "LM386"
+    ]
+   },
+   "gold": {
+    "chips": [
+     "LM386"
+    ]
+   },
+   "raw": "{\"chips\": [\"LM386\"]}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "knowledge"
+   },
+   "gold": {
+    "intent": "generate"
+   },
+   "raw": "{\"intent\": \"knowledge\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "export"
+   },
+   "gold": {
+    "intent": "export"
+   },
+   "raw": "{\"intent\": \"export\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "library"
+   },
+   "gold": {
+    "intent": "library"
+   },
+   "raw": "{\"intent\": \"library\"}"
+  },
+  {
+   "task": "classify_features",
+   "source": "real",
+   "conf": 0.916,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "RFID识别",
+     "指纹识别",
+     "电锁驱动",
+     "OLED显示",
+     "声光报警"
+    ]
+   },
+   "gold": {
+    "features": [
+     "RFID识别",
+     "继电器控制",
+     "码库存储",
+     "OLED显示",
+     "声光报警"
+    ]
+   },
+   "raw": "{\"features\": [\"RFID识别\", \"指纹识别\", \"电锁驱动\", \"OLED显示\", \"声光报警\"]}"
+  },
+  {
+   "task": "classify_features",
+   "source": "synth-v3.7",
+   "conf": 0.997,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "电池保护",
+     "电压监测",
+     "CAN总线"
+    ]
+   },
+   "gold": {
+    "features": [
+     "电池保护",
+     "电压监测",
+     "CAN总线"
+    ]
+   },
+   "raw": "{\"features\": [\"电池保护\", \"电压监测\", \"CAN总线\"]}"
+  },
+  {
+   "task": "extract_chips",
+   "source": "real",
+   "conf": 0.999,
+   "json_ok": true,
+   "pred": {
+    "chips": [
+     "LM2596",
+     "AMS1117"
+    ]
+   },
+   "gold": {
+    "chips": [
+     "LM2596",
+     "AMS1117"
+    ]
+   },
+   "raw": "{\"chips\": [\"LM2596\", \"AMS1117\"]}"
+  },
+  {
+   "task": "extract_chips",
+   "source": "real",
+   "conf": 0.986,
+   "json_ok": true,
+   "pred": {
+    "chips": [
+     "MAX30102",
+     "STM32F103",
+     "SSD1306",
+     "AP2112K-3.3",
+     "Buzzer"
+    ]
+   },
+   "gold": {
+    "chips": [
+     "MAX30102",
+     "STM32F103",
+     "SSD1306",
+     "AP2112K-3.3",
+     "Buzzer"
+    ]
+   },
+   "raw": "{\"chips\": [\"MAX30102\", \"STM32F103\", \"SSD1306\", \"AP2112K-3.3\", \"Buzzer\"]}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "real",
+   "conf": 0.991,
+   "json_ok": true,
+   "pred": {
+    "intent": "generate"
+   },
+   "gold": {
+    "intent": "generate"
+   },
+   "raw": "{\"intent\": \"generate\"}"
+  },
+  {
+   "task": "classify_features",
+   "source": "real",
+   "conf": 0.889,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "实时时钟",
+     "I2C",
+     "中断输出",
+     "去耦"
+    ]
+   },
+   "gold": {
+    "features": [
+     "实时时钟",
+     "电池备份",
+     "信号发生",
+     "I2C"
+    ]
+   },
+   "raw": "{\"features\": [\"实时时钟\", \"I2C\", \"中断输出\", \"去耦\"]}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 0.999,
+   "json_ok": true,
+   "pred": {
+    "intent": "generate"
+   },
+   "gold": {
+    "intent": "generate"
+   },
+   "raw": "{\"intent\": \"generate\"}"
+  },
+  {
+   "task": "classify_features",
+   "source": "synth-v3.7",
+   "conf": 0.999,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "心电采集",
+     "超声波测距",
+     "气压检测"
+    ]
+   },
+   "gold": {
+    "features": [
+     "心电采集",
+     "超声波测距",
+     "气压检测"
+    ]
+   },
+   "raw": "{\"features\": [\"心电采集\", \"超声波测距\", \"气压检测\"]}"
+  },
+  {
+   "task": "classify_features",
+   "source": "real",
+   "conf": 0.936,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "AD采集",
+     "运放调理",
+     "气压检测",
+     "三轴加速度",
+     "无线通信",
+     "充电管理",
+     "OLED显示",
+     "基准源"
+    ]
+   },
+   "gold": {
+    "features": [
+     "多传感器",
+     "AD采集",
+     "运放调理",
+     "基准源",
+     "无线通信"
+    ]
+   },
+   "raw": "{\"features\": [\"AD采集\", \"运放调理\", \"气压检测\", \"三轴加速度\", \"无线通信\", \"充电管理\", \"OLED显示\", \"基准源\"]}"
+  },
+  {
+   "task": "extract_chips",
+   "source": "real",
+   "conf": 0.999,
+   "json_ok": true,
+   "pred": {
+    "chips": [
+     "L298N"
+    ]
+   },
+   "gold": {
+    "chips": [
+     "L298N"
+    ]
+   },
+   "raw": "{\"chips\": [\"L298N\"]}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "revise"
+   },
+   "gold": {
+    "intent": "revise"
+   },
+   "raw": "{\"intent\": \"revise\"}"
+  },
+  {
+   "task": "classify_features",
+   "source": "real",
+   "conf": 0.802,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "信号发生",
+     "DA输出",
+     "线性稳压",
+     "光耦隔离",
+     "限流"
+    ]
+   },
+   "gold": {
+    "features": [
+     "信号发生",
+     "运放调理",
+     "限流",
+     "光耦隔离"
+    ]
+   },
+   "raw": "{\"features\": [\"信号发生\", \"DA输出\", \"线性稳压\", \"光耦隔离\", \"限流\"]}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "real",
+   "conf": 0.999,
+   "json_ok": true,
+   "pred": {
+    "intent": "generate"
+   },
+   "gold": {
+    "intent": "generate"
+   },
+   "raw": "{\"intent\": \"generate\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 0.989,
+   "json_ok": true,
+   "pred": {
+    "intent": "knowledge"
+   },
+   "gold": {
+    "intent": "knowledge"
+   },
+   "raw": "{\"intent\": \"knowledge\"}"
+  },
+  {
+   "task": "classify_features",
+   "source": "real",
+   "conf": 0.839,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "级联",
+     "LED点阵",
+     "RS485",
+     "限流",
+     "去耦"
+    ]
+   },
+   "gold": {
+    "features": [
+     "移位寄存器",
+     "级联",
+     "LED点阵",
+     "PWM调光"
+    ]
+   },
+   "raw": "{\"features\": [\"级联\", \"LED点阵\", \"RS485\", \"限流\", \"去耦\"]}"
+  },
+  {
+   "task": "classify_features",
+   "source": "synth-v3.7",
+   "conf": 0.995,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "按键输入",
+     "非易失存储",
+     "复位电路",
+     "线性稳压",
+     "频谱分析"
+    ]
+   },
+   "gold": {
+    "features": [
+     "按键输入",
+     "非易失存储",
+     "复位电路",
+     "线性稳压",
+     "频谱分析"
+    ]
+   },
+   "raw": "{\"features\": [\"按键输入\", \"非易失存储\", \"复位电路\", \"线性稳压\", \"频谱分析\"]}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "status"
+   },
+   "gold": {
+    "intent": "status"
+   },
+   "raw": "{\"intent\": \"status\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "library"
+   },
+   "gold": {
+    "intent": "library"
+   },
+   "raw": "{\"intent\": \"library\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 0.984,
+   "json_ok": true,
+   "pred": {
+    "intent": "knowledge"
+   },
+   "gold": {
+    "intent": "knowledge"
+   },
+   "raw": "{\"intent\": \"knowledge\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "revise"
+   },
+   "gold": {
+    "intent": "revise"
+   },
+   "raw": "{\"intent\": \"revise\"}"
+  },
+  {
+   "task": "classify_features",
+   "source": "real",
+   "conf": 0.878,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "DA输出",
+     "滤波",
+     "音频功放",
+     "码库存储",
+     "信号发生"
+    ]
+   },
+   "gold": {
+    "features": [
+     "DA输出",
+     "滤波",
+     "音频功放",
+     "音量调节",
+     "码库存储"
+    ]
+   },
+   "raw": "{\"features\": [\"DA输出\", \"滤波\", \"音频功放\", \"码库存储\", \"信号发生\"]}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "library"
+   },
+   "gold": {
+    "intent": "library"
+   },
+   "raw": "{\"intent\": \"library\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "real",
+   "conf": 0.999,
+   "json_ok": true,
+   "pred": {
+    "intent": "status"
+   },
+   "gold": {
+    "intent": "status"
+   },
+   "raw": "{\"intent\": \"status\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "knowledge"
+   },
+   "gold": {
+    "intent": "knowledge"
+   },
+   "raw": "{\"intent\": \"knowledge\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "help"
+   },
+   "gold": {
+    "intent": "help"
+   },
+   "raw": "{\"intent\": \"help\"}"
+  },
+  {
+   "task": "classify_features",
+   "source": "synth-v3.7",
+   "conf": 0.999,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "按键输入",
+     "复位电路",
+     "级联"
+    ]
+   },
+   "gold": {
+    "features": [
+     "按键输入",
+     "复位电路",
+     "级联"
+    ]
+   },
+   "raw": "{\"features\": [\"按键输入\", \"复位电路\", \"级联\"]}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "revise"
+   },
+   "gold": {
+    "intent": "revise"
+   },
+   "raw": "{\"intent\": \"revise\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 0.908,
+   "json_ok": true,
+   "pred": {
+    "intent": "revise"
+   },
+   "gold": {
+    "intent": "reset"
+   },
+   "raw": "{\"intent\": \"revise\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "status"
+   },
+   "gold": {
+    "intent": "status"
+   },
+   "raw": "{\"intent\": \"status\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 0.96,
+   "json_ok": true,
+   "pred": {
+    "intent": "knowledge"
+   },
+   "gold": {
+    "intent": "generate"
+   },
+   "raw": "{\"intent\": \"knowledge\"}"
+  },
+  {
+   "task": "classify_features",
+   "source": "real",
+   "conf": 0.903,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "无线通信",
+     "光照采集",
+     "温湿度采集",
+     "太阳能充电",
+     "休眠控制"
+    ]
+   },
+   "gold": {
+    "features": [
+     "无线通信",
+     "温湿度采集",
+     "光照采集",
+     "太阳能充电",
+     "AD采集"
+    ]
+   },
+   "raw": "{\"features\": [\"无线通信\", \"光照采集\", \"温湿度采集\", \"太阳能充电\", \"休眠控制\"]}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "help"
+   },
+   "gold": {
+    "intent": "help"
+   },
+   "raw": "{\"intent\": \"help\"}"
+  },
+  {
+   "task": "classify_features",
+   "source": "real",
+   "conf": 0.833,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "触发整形",
+     "AD采集",
+     "码库存储",
+     "LED指示",
+     "电平转换"
+    ]
+   },
+   "gold": {
+    "features": [
+     "施密特触发",
+     "信号整形",
+     "码库存储",
+     "测试点",
+     "LED指示"
+    ]
+   },
+   "raw": "{\"features\": [\"触发整形\", \"AD采集\", \"码库存储\", \"LED指示\", \"电平转换\"]}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "reset"
+   },
+   "gold": {
+    "intent": "reset"
+   },
+   "raw": "{\"intent\": \"reset\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "real",
+   "conf": 0.999,
+   "json_ok": true,
+   "pred": {
+    "intent": "generate"
+   },
+   "gold": {
+    "intent": "revise"
+   },
+   "raw": "{\"intent\": \"generate\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "revise"
+   },
+   "gold": {
+    "intent": "revise"
+   },
+   "raw": "{\"intent\": \"revise\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "library"
+   },
+   "gold": {
+    "intent": "library"
+   },
+   "raw": "{\"intent\": \"library\"}"
+  },
+  {
+   "task": "extract_chips",
+   "source": "real",
+   "conf": 0.998,
+   "json_ok": true,
+   "pred": {
+    "chips": [
+     "INA128",
+     "OP07",
+     "ADS1115"
+    ]
+   },
+   "gold": {
+    "chips": [
+     "INA128",
+     "OP07",
+     "ADS1115"
+    ]
+   },
+   "raw": "{\"chips\": [\"INA128\", \"OP07\", \"ADS1115\"]}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "real",
+   "conf": 0.998,
+   "json_ok": true,
+   "pred": {
+    "intent": "generate"
+   },
+   "gold": {
+    "intent": "generate"
+   },
+   "raw": "{\"intent\": \"generate\"}"
+  },
+  {
+   "task": "extract_chips",
+   "source": "real",
+   "conf": 0.968,
+   "json_ok": true,
+   "pred": {
+    "chips": [
+     "LM2596",
+     "DW01",
+     "MT3608",
+     "Buzzer"
+    ]
+   },
+   "gold": {
+    "chips": [
+     "LM2596",
+     "DW01",
+     "MT3608",
+     "Relay",
+     "Buzzer",
+     "TP4056"
+    ]
+   },
+   "raw": "{\"chips\": [\"LM2596\", \"DW01\", \"MT3608\", \"Buzzer\"]}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "help"
+   },
+   "gold": {
+    "intent": "help"
+   },
+   "raw": "{\"intent\": \"help\"}"
+  },
+  {
+   "task": "classify_features",
+   "source": "synth-v3.7",
+   "conf": 0.999,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "限位保护",
+     "电机驱动",
+     "心电采集"
+    ]
+   },
+   "gold": {
+    "features": [
+     "限位保护",
+     "电机驱动",
+     "心电采集"
+    ]
+   },
+   "raw": "{\"features\": [\"限位保护\", \"电机驱动\", \"心电采集\"]}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "reset"
+   },
+   "gold": {
+    "intent": "reset"
+   },
+   "raw": "{\"intent\": \"reset\"}"
+  },
+  {
+   "task": "classify_features",
+   "source": "real",
+   "conf": 0.836,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "运放调理",
+     "IV变换",
+     "AD采集",
+     "四象限电流监测",
+     "基准源",
+     "基准生成",
+     "双电源",
+     "AD采集",
+     "十进制显示",
+     "地隔离",
+     "浪涌抑制"
+    ]
+   },
+   "gold": {
+    "features": [
+     "DA输出",
+     "仪表放大",
+     "AD采集",
+     "基准源",
+     "升降压",
+     "线性稳压",
+     "IO扩展",
+     "继电器控制",
+     "地隔离",
+     "浪涌抑制",
+     "去耦",
+     "运放调理"
+    ]
+   },
+   "raw": "{\"features\": [\"运放调理\", \"IV变换\", \"AD采集\", \"四象限电流监测\", \"基准源\", \"基准生成\", \"双电源\", \"AD采集\", \"十进制显示\", \"地隔离\", \"浪涌抑制\"]}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 0.995,
+   "json_ok": true,
+   "pred": {
+    "intent": "knowledge"
+   },
+   "gold": {
+    "intent": "knowledge"
+   },
+   "raw": "{\"intent\": \"knowledge\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "revise"
+   },
+   "gold": {
+    "intent": "revise"
+   },
+   "raw": "{\"intent\": \"revise\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "template"
+   },
+   "gold": {
+    "intent": "template"
+   },
+   "raw": "{\"intent\": \"template\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "library"
+   },
+   "gold": {
+    "intent": "library"
+   },
+   "raw": "{\"intent\": \"library\"}"
+  },
+  {
+   "task": "classify_features",
+   "source": "real",
+   "conf": 0.896,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "CAN总线",
+     "SPI接口",
+     "双电源"
+    ]
+   },
+   "gold": {
+    "features": [
+     "CAN总线",
+     "SPI接口",
+     "终端电阻",
+     "中断输出"
+    ]
+   },
+   "raw": "{\"features\": [\"CAN总线\", \"SPI接口\", \"双电源\"]}"
+  },
+  {
+   "task": "classify_features",
+   "source": "real",
+   "conf": 0.811,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "电流监测",
+     "恒流驱动",
+     "功率驱动",
+     "OLED显示",
+     "温度监测"
+    ]
+   },
+   "gold": {
+    "features": [
+     "恒流负载",
+     "电流监测",
+     "功率驱动",
+     "温控散热"
+    ]
+   },
+   "raw": "{\"features\": [\"电流监测\", \"恒流驱动\", \"功率驱动\", \"OLED显示\", \"温度监测\"]}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 0.956,
+   "json_ok": true,
+   "pred": {
+    "intent": "help"
+   },
+   "gold": {
+    "intent": "template"
+   },
+   "raw": "{\"intent\": \"help\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 0.989,
+   "json_ok": true,
+   "pred": {
+    "intent": "knowledge"
+   },
+   "gold": {
+    "intent": "knowledge"
+   },
+   "raw": "{\"intent\": \"knowledge\"}"
+  },
+  {
+   "task": "classify_features",
+   "source": "synth-v3.7",
+   "conf": 0.994,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "过温保护",
+     "浪涌抑制",
+     "反馈",
+     "电流监测"
+    ]
+   },
+   "gold": {
+    "features": [
+     "过温保护",
+     "浪涌抑制",
+     "反馈",
+     "电流监测"
+    ]
+   },
+   "raw": "{\"features\": [\"过温保护\", \"浪涌抑制\", \"反馈\", \"电流监测\"]}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "real",
+   "conf": 0.999,
+   "json_ok": true,
+   "pred": {
+    "intent": "status"
+   },
+   "gold": {
+    "intent": "status"
+   },
+   "raw": "{\"intent\": \"status\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 0.993,
+   "json_ok": true,
+   "pred": {
+    "intent": "generate"
+   },
+   "gold": {
+    "intent": "generate"
+   },
+   "raw": "{\"intent\": \"generate\"}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "real",
+   "conf": 0.993,
+   "json_ok": true,
+   "pred": {
+    "intent": "generate"
+   },
+   "gold": {
+    "intent": "generate"
+   },
+   "raw": "{\"intent\": \"generate\"}"
+  },
+  {
+   "task": "classify_features",
+   "source": "synth-v3.7",
+   "conf": 0.993,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "使能控制",
+     "蜂鸣器驱动",
+     "音频功放"
+    ]
+   },
+   "gold": {
+    "features": [
+     "使能控制",
+     "蜂鸣器驱动",
+     "音频功放"
+    ]
+   },
+   "raw": "{\"features\": [\"使能控制\", \"蜂鸣器驱动\", \"音频功放\"]}"
+  },
+  {
+   "task": "classify_intent",
+   "source": "synth-v3.7",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "intent": "status"
+   },
+   "gold": {
+    "intent": "status"
+   },
+   "raw": "{\"intent\": \"status\"}"
+  }
+ ]
+}

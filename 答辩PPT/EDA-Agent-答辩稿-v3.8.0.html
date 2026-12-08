@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>EDA Agent v3.8.0 答辩稿</title>
+<style>
+@page { size: 1280px 720px; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #050F20; }
+.page {
+  width: 1280px; height: 720px; position: relative; overflow: hidden;
+  page-break-after: always; color: #E8F3FF;
+  font-family: "Microsoft YaHei", "Segoe UI", "PingFang SC", sans-serif;
+  background: radial-gradient(circle at 78% 22%, rgba(34,211,238,.10), transparent 42%),
+              radial-gradient(circle at 8% 88%, rgba(59,130,246,.12), transparent 45%),
+              linear-gradient(160deg, #071731 0%, #061125 52%, #040C1A 100%);
+}
+.page:last-child { page-break-after: auto; }
+.page::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image: linear-gradient(rgba(56,189,248,.045) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(56,189,248,.045) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+.page::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px;
+  background: linear-gradient(90deg, #22D3EE, #3B82F6 45%, rgba(59,130,246,0) 100%);
+}
+.inner { position: relative; z-index: 2; padding: 74px 64px 52px; height: 100%; }
+.topbar {
+  position: absolute; top: 26px; left: 64px; right: 64px; z-index: 3;
+  font-size: 12px; letter-spacing: 2.5px; color: #63A8D8; font-weight: 700;
+  display: flex; align-items: center; gap: 10px;
+}
+.topbar .dot { width: 7px; height: 7px; border-radius: 50%; background: #22D3EE; box-shadow: 0 0 10px #22D3EE; }
+.topbar .sep { color: rgba(99,168,216,.4); }
+.topbar .right { margin-left: auto; color: #4A7FA8; letter-spacing: 1px; }
+.foot {
+  position: absolute; bottom: 22px; left: 64px; right: 64px; z-index: 3;
+  display: flex; justify-content: space-between; font-size: 11px; color: #3F6E94; letter-spacing: 1px;
+}
+.foot .bar { width: 120px; height: 2px; background: rgba(56,189,248,.18); margin-top: 7px; }
+.foot .bar i { display: block; height: 2px; background: #22D3EE; }
+.kicker { font-size: 13px; letter-spacing: 3px; color: #38BDF8; font-weight: 700; margin-bottom: 10px; }
+h2.title { font-size: 37px; font-weight: 800; letter-spacing: .5px; line-height: 1.18; }
+h2.title em { font-style: normal; color: #22D3EE; }
+.sub { color: #8FB6D6; font-size: 16px; margin-top: 10px; line-height: 1.55; }
+.card {
+  background: linear-gradient(145deg, rgba(16,42,78,.82), rgba(9,26,51,.78));
+  border: 1px solid rgba(56,189,248,.22); border-radius: 13px; padding: 17px 20px;
+}
+.card h3 { font-size: 18px; color: #7DD3FC; margin-bottom: 9px; font-weight: 700; }
+.card p, .card li { font-size: 14px; color: #B9D2E8; line-height: 1.62; }
+.card ul { padding-left: 17px; }
+.card li { margin-bottom: 3px; }
+.tag {
+  display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: 12px;
+  color: #7DD3FC; border: 1px solid rgba(56,189,248,.32); background: rgba(56,189,248,.08); margin: 3px 5px 3px 0;
+}
+.accent { color: #22D3EE; font-weight: 700; }
+.warn { color: #FBBF24; font-weight: 700; }
+.formula {
+  font-family: Consolas, "Courier New", monospace; font-size: 14px; color: #A5F3FC;
+  background: rgba(2,11,26,.85); border-left: 3px solid #22D3EE; border-radius: 4px;
+  padding: 13px 17px; line-height: 1.85; white-space: pre-wrap;
+}
+.flow { display: flex; align-items: stretch; gap: 8px; }
+.node {
+  flex: 1; min-width: 0; text-align: center; padding: 14px 7px; border-radius: 10px;
+  background: rgba(13,38,72,.85); border: 1px solid rgba(56,189,248,.28);
+  font-size: 13px; color: #D6E9FA; line-height: 1.4;
+}
+.node b { display: block; color: #7DD3FC; font-size: 14px; margin-bottom: 5px; }
+.node.hot { border-color: #22D3EE; box-shadow: 0 0 22px rgba(34,211,238,.16) inset; }
+.arrow { align-self: center; color: #22D3EE; font-size: 19px; flex: 0 0 auto; }
+.flow-col { flex-direction: column; gap: 7px; }
+.flow-col .node { flex: 0 0 auto; padding: 9px 12px; text-align: left; font-size: 13px; }
+.flow-col .node b { display: inline-block; margin: 0 10px 0 0; font-size: 13px; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tbl th { text-align: left; color: #7DD3FC; background: rgba(56,189,248,.11); padding: 9px 13px; font-weight: 700; }
+.tbl td { padding: 9px 13px; border-bottom: 1px solid rgba(255,255,255,.07); color: #C5DAEC; }
+.tbl tr:last-child td { border-bottom: 0; }
+.big { font-size: 48px; line-height: 1; font-weight: 800; color: #22D3EE; }
+.big small { font-size: 15px; color: #8FB6D6; font-weight: 400; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.mono { font-family: Consolas, "Courier New", monospace; }
+/* 封面 / 章节页 */
+.cover-title { font-size: 86px; font-weight: 800; letter-spacing: -2px; line-height: 1; color: #F2F9FF; text-shadow: 0 0 34px rgba(34,211,238,.35); }
+.cover-cn { font-size: 35px; font-weight: 700; color: #7DD3FC; margin-top: 14px; letter-spacing: 2px; }
+.cover-line { width: 76px; height: 3px; background: #22D3EE; margin: 30px 0 22px; box-shadow: 0 0 14px #22D3EE; }
+.cover-slogan { font-size: 20px; color: #B9D2E8; letter-spacing: 1px; }
+.cover-meta { position: absolute; left: 64px; bottom: 62px; font-size: 14px; color: #8FB6D6; line-height: 1.9; z-index: 3; }
+.cover-meta b { color: #E8F3FF; }
+.section-num { font-size: 210px; font-weight: 800; color: rgba(56,189,248,.10); line-height: .9; }
+.section-title { font-size: 56px; font-weight: 800; letter-spacing: 3px; margin-top: -10px; }
+.section-sub { font-size: 18px; color: #8FB6D6; margin-top: 18px; letter-spacing: 1px; }
+.section-items { display: flex; gap: 28px; margin-top: 34px; }
+.section-items div { border-top: 2px solid #22D3EE; padding-top: 12px; font-size: 15px; color: #C5DAEC; min-width: 178px; }
+.section-items span { color: #7DD3FC; font-weight: 700; margin-right: 8px; }
+/* 评分条 */
+.barrow { display: flex; align-items: center; gap: 10px; margin: 10px 0; font-size: 14px; color: #C5DAEC; }
+.barrow .name { width: 118px; flex: 0 0 auto; }
+.barrow .track { flex: 1; height: 8px; background: rgba(255,255,255,.08); border-radius: 6px; overflow: hidden; }
+.barrow .fill { display: block; height: 100%; background: linear-gradient(90deg, #3B82F6, #22D3EE); border-radius: 6px; }
+.barrow .val { width: 52px; text-align: right; color: #7DD3FC; font-weight: 700; }
+</style>
+</head>
+<body>
+
+<!-- 1 封面 -->
+<section class="page">
+  <svg style="position:absolute;right:34px;top:96px;z-index:1" width="500" height="480" viewBox="0 0 500 480" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <g stroke="#22D3EE" stroke-opacity=".38" stroke-width="1.4">
+      <rect x="160" y="165" width="180" height="150" rx="8" stroke="#38BDF8" stroke-opacity=".7" stroke-width="2"/>
+      <path d="M160 195H90M160 230H70M160 265H90M160 285H110M340 195H410M340 230H430M340 265H410M340 285H390"/>
+      <path d="M205 165V95M250 165V75M295 165V95M205 315V385M250 315V405M295 315V385"/>
+      <path d="M90 195V140H205M430 230V290H295M70 230V355H205M410 195V130H295"/>
+      <rect x="62" y="126" width="56" height="28" rx="4"/><rect x="400" y="116" width="60" height="28" rx="4"/>
+      <rect x="410" y="280" width="56" height="28" rx="4"/><rect x="62" y="342" width="56" height="28" rx="4"/>
+    </g>
+    <g fill="#22D3EE">
+      <circle cx="160" cy="195" r="4"/><circle cx="160" cy="230" r="4"/><circle cx="340" cy="265" r="4"/>
+      <circle cx="250" cy="75" r="5"/><circle cx="70" cy="230" r="4"/><circle cx="430" cy="230" r="4"/>
+    </g>
+    <g fill="#7DD3FC" font-family="Consolas,monospace" font-size="13">
+      <text x="238" y="248">LLM</text><text x="238" y="270">AGENT</text>
+      <text x="70" y="121">VIN</text><text x="406" y="111">NET</text>
+      <text x="412" y="275">OUT</text><text x="64" y="337">GND</text>
+    </g>
+    <g stroke="#3B82F6" stroke-opacity=".28" stroke-dasharray="4 6">
+      <circle cx="250" cy="240" r="205"/><circle cx="250" cy="240" r="160"/>
+    </g>
+  </svg>
+  <div style="position:relative;z-index:3;padding:118px 64px">
+    <div style="font-size:13px;letter-spacing:4px;color:#38BDF8;font-weight:700">COURSE PROJECT · THESIS DEFENSE</div>
+    <div class="cover-title">EDA Agent</div>
+    <div class="cover-cn">自然语言驱动的电路设计智能体</div>
+    <div class="cover-line"></div>
+    <div class="cover-slogan">说一句人话，换一块电路板。</div>
+    <div style="margin-top:24px;display:flex;gap:8px;flex-wrap:wrap;width:600px">
+      <span class="tag">自然语言理解</span><span class="tag">LLM 结构化生成</span><span class="tag">本地 LoRA 小模型</span>
+      <span class="tag">KiCad 原理图 / PCB</span><span class="tag">自检与评分</span><span class="tag">批量与运营</span>
+    </div>
+  </div>
+  <div class="cover-meta">
+    <b>山东大学 · 未来技术学院 · 智能感知工程专业</b><br>
+    汇报人：Kian　｜　版本：v3.8.0　｜　2026 年 12 月
+  </div>
+  <div class="foot"><span>EDA AGENT · 电路设计智能体</span><span class="bar"><i style="width:12%"></i></span></div>
+</section>
+
+<!-- 2 目录 -->
+<section class="page">
+  <div class="inner">
+    <div class="kicker">CONTENTS</div>
+    <h2 class="title">答辩提纲</h2>
+    <div class="sub">从「为什么要做」到「怎么做」，再到「做到什么程度」。</div>
+    <div class="grid2" style="margin-top:36px;gap:18px">
+      <div class="card" style="min-height:176px">
+        <div class="big">01</div><h3 style="margin-top:8px">项目目标与功能</h3>
+        <p>痛点与一句话目标 · 六大功能域 · 系统全链路架构</p>
+      </div>
+      <div class="card" style="min-height:176px">
+        <div class="big">02</div><h3 style="margin-top:8px">核心算法原理</h3>
+        <p>加权 NLU · JSON 自纠 · LoRA 置信度门控 · KiCad 生成 · 模拟退火 · 自检评分</p>
+      </div>
+      <div class="card" style="min-height:176px">
+        <div class="big">03</div><h3 style="margin-top:8px">工程实现与评测</h3>
+        <p>真实集评测口径 · 达标与未达标 · 鉴权限流 · 批量配额 · CI 与桌面交付</p>
+      </div>
+      <div class="card" style="min-height:176px">
+        <div class="big">04</div><h3 style="margin-top:8px">总结与反思</h3>
+        <p>三项关键创新 · 两个未解问题 · 后续演进方向</p>
+      </div>
+    </div>
+  </div>
+  <div class="topbar"><span class="dot"></span> EDA AGENT <span class="sep">/</span> v3.8.0 <span class="right">答辩提纲</span></div>
+  <div class="foot"><span>山东大学 · 课程大作业答辩</span><span>02</span><span class="bar"><i style="width:11%"></i></span></div>
+</section>
+
+<!-- 3 章节页 01 -->
+<section class="page">
+  <div class="inner" style="display:flex;flex-direction:column;justify-content:center">
+    <div class="section-num">01</div>
+    <div class="section-title">项目目标与功能</div>
+    <div class="section-sub">把「会画电路板」这件事，从专业能力变成一句话的事。</div>
+    <div class="section-items">
+      <div><span>①</span>痛点与目标</div>
+      <div><span>②</span>六大功能域</div>
+      <div><span>③</span>系统全链路架构</div>
+    </div>
+  </div>
+  <div class="foot"><span>01 / 04</span><span class="bar"><i style="width:17%"></i></span></div>
+</section>
+
+<!-- 4 痛点与目标 -->
+<section class="page">
+  <div class="inner">
+    <div class="kicker">01 · PROBLEM &amp; GOAL</div>
+    <h2 class="title">从一句话需求，到<em>可打开的 KiCad 工程</em></h2>
+    <div class="grid2" style="margin-top:24px;gap:22px">
+      <div>
+        <div class="card" style="margin-bottom:14px">
+          <h3>真实痛点</h3>
+          <ul>
+            <li>专业门槛高：选型、引脚连接、封装、ERC/DRC 都要懂</li>
+            <li>工具链割裂：ChatGPT 给代码，KiCad 里还得手工重画</li>
+            <li>改一次怕全错：换一个电阻，网络、位号、评分都要跟着变</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>项目目标</h3>
+          <p>构建 <span class="accent">自然语言 → BOM/网表 → KiCad 原理图 + PCB → 自检报告</span> 的一体化 Agent；任何环境（有 Key / 免费模型 / 完全离线）都能跑通。</p>
+        </div>
+      </div>
+      <div class="card">
+        <h3>端到端示例</h3>
+        <div class="formula" style="font-size:13px;line-height:1.7">用户："做一个 TP4056 单节锂电池充电板，
+带充电和充满指示灯，5V 输入"</div>
+        <div style="text-align:center;color:#22D3EE;font-size:24px;margin:12px 0">↓</div>
+        <div class="mono" style="font-size:13px;color:#B9D2E8;line-height:1.95">
+          ✓ <span class="accent">design.json</span>　器件 11 / 网络 8<br>
+          ✓ <span class="accent">.kicad_sch</span>　真实 wire + junction<br>
+          ✓ <span class="accent">.kicad_pcb</span>　官方封装 + 铜箔走线<br>
+          ✓ <span class="accent">.kicad_pro</span>　工程文件<br>
+          ✓ BOM / 网表 / 评分 / 原理讲解报告
+        </div>
+        <div style="margin-top:14px"><span class="tag">ERC 0 错误</span><span class="tag">DRC 0 错误</span><span class="tag">KiCad 10 实测</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="topbar"><span class="dot"></span> EDA AGENT <span class="sep">/</span> v3.8.0 <span class="right">项目目标与功能</span></div>
+  <div class="foot"><span>01 项目目标与功能</span><span>04</span><span class="bar"><i style="width:22%"></i></span></div>
+</section>
+
+<!-- 5 功能全景 -->
+<section class="page">
+  <div class="inner">
+    <div class="kicker">01 · CAPABILITIES</div>
+    <h2 class="title">六大功能域，覆盖<em>设计—验证—交付—运营</em></h2>
+    <div class="grid3" style="margin-top:24px;gap:14px">
+      <div class="card"><h3>① 对话与理解</h3><p>10 类意图识别、实体/参数抽取、口语场景推断、跨轮需求累积、电子技术问答、语音输入。</p></div>
+      <div class="card"><h3>② 智能生成</h3><p>自然语言→结构化 JSON；点名型号保真；多级自纠；23 块离线模板三级降级兜底。</p></div>
+      <div class="card"><h3>③ 工程输出</h3><p>KiCad 9/10 原理图与 PCB、官方封装、网表焊盘、正交走线、自适应板框与安装孔。</p></div>
+      <div class="card"><h3>④ 自检与评价</h3><p>网表电气检查、静态通电模拟、ERC/DRC 实测、自动修复；100 分制三维评分与扣分解释。</p></div>
+      <div class="card"><h3>⑤ 批量与交付</h3><p>多行需求批量绘图、实时进度、整批 zip/PDF 报告；按批预算、失败返还、断点续跑。</p></div>
+      <div class="card"><h3>⑥ 部署与运营</h3><p>Web 工作台 + Windows 桌面应用；账号鉴权、限流配额、审计、备份恢复、Prometheus 指标、CI 发布。</p></div>
+    </div>
+    <div style="margin-top:18px;text-align:center">
+      <span class="tag">113 个器件符号</span><span class="tag">23 块板子库</span><span class="tag">32 条电子技术知识</span><span class="tag">52 条器件/功能知识</span><span class="tag">11 项冒烟测试全绿</span>
+    </div>
+  </div>
+  <div class="topbar"><span class="dot"></span> EDA AGENT <span class="sep">/</span> v3.8.0 <span class="right">项目目标与功能</span></div>
+  <div class="foot"><span>01 项目目标与功能</span><span>05</span><span class="bar"><i style="width:27%"></i></span></div>
+</section>
+
+<!-- 6 系统架构 -->
+<section class="page">
+  <div class="inner">
+    <div class="kicker">01 · ARCHITECTURE</div>
+    <h2 class="title">系统全链路：<em>六层流水线</em></h2>
+    <div class="sub">前端原生 JS 工作台 → FastAPI 后端 → Agent 编排 → KiCad 生成器 → 自检评分 → 多形态交付。</div>
+    <div class="flow" style="margin-top:34px">
+      <div class="node hot"><b>① 输入</b>自然语言 / 语音<br>多行批量</div><div class="arrow">›</div>
+      <div class="node"><b>② 理解</b>NLU 意图 + 实体<br>知识库召回</div><div class="arrow">›</div>
+      <div class="node"><b>③ 编排</b>LLM JSON<br>校验 / 自纠 / 降级</div><div class="arrow">›</div>
+      <div class="node"><b>④ 生成</b>符号表 + 网表<br>原理图 / PCB</div><div class="arrow">›</div>
+      <div class="node"><b>⑤ 验证</b>通电模拟<br>ERC / DRC / 评分</div><div class="arrow">›</div>
+      <div class="node hot"><b>⑥ 交付</b>工程包 / SVG<br>PDF / 讲解文档</div>
+    </div>
+    <div class="grid2" style="margin-top:28px;gap:18px">
+      <div class="card">
+        <h3>三级能力降级 —— 任何环境都跑得通</h3>
+        <p><span class="accent">自定义 LLM Key</span> → 免费在线 LLM → <span class="accent">离线模板</span>；本地小模型只在高置信时接管子任务，失败一律静默回退。</p>
+      </div>
+      <div class="card">
+        <h3>关键工程约束</h3>
+        <p>符号表锁定引脚编号；点名型号不得替换；每引脚只允许一个网络；ERC/DRC 未跑时连线维度主动扣分，不把「没检查」当「检查通过」。</p>
+      </div>
+    </div>
+  </div>
+  <div class="topbar"><span class="dot"></span> EDA AGENT <span class="sep">/</span> v3.8.0 <span class="right">项目目标与功能</span></div>
+  <div class="foot"><span>01 项目目标与功能</span><span>06</span><span class="bar"><i style="width:33%"></i></span></div>
+</section>
+
+<!-- 7 章节页 02 -->
+<section class="page">
+  <div class="inner" style="display:flex;flex-direction:column;justify-content:center">
+    <div class="section-num">02</div>
+    <div class="section-title">核心算法原理</div>
+    <div class="section-sub">不是把大模型接上就完事：约束、门控、布局、验证，每一环都有算法。</div>
+    <div class="section-items">
+      <div><span>①</span>理解与生成</div>
+      <div><span>②</span>本地小模型</div>
+      <div><span>③</span>布局与验证</div>
+    </div>
+  </div>
+  <div class="foot"><span>02 / 04</span><span class="bar"><i style="width:39%"></i></span></div>
+</section>
+
+<!-- 8 NLU -->
+<section class="page">
+  <div class="inner">
+    <div class="kicker">02 · ALGORITHM 1 / NLU</div>
+    <h2 class="title">加权意图识别与<em>结构化实体抽取</em></h2>
+    <div class="grid2" style="margin-top:22px;gap:20px">
+      <div>
+        <div class="formula">score(intent) = Σ 关键词命中 × 1
+             + Σ 正则模式命中 × 2
+             + 意图类别权重 (2~6)
+
+confidence = min(0.98,
+       0.52 + min(score, 12) × 0.035)</div>
+        <div class="card" style="margin-top:14px">
+          <h3>设计要点</h3>
+          <p>短英文词用词边界匹配避免误命中；「修改」类意图必须有现存设计，否则降级为生成；无任何命中时按上下文默认生成/修改。</p>
+        </div>
+      </div>
+      <div>
+        <div class="card">
+          <h3>十类意图 + 本地兜底</h3>
+          <div>
+            <span class="tag">generate</span><span class="tag">revise</span><span class="tag">explain</span><span class="tag">export</span>
+            <span class="tag">template</span><span class="tag">help</span><span class="tag">status</span><span class="tag">reset</span>
+            <span class="tag">render</span><span class="tag">knowledge</span>
+          </div>
+          <p style="margin-top:10px">规则强命中优先；只有 <span class="warn">无命中或 confidence &lt; 0.62</span> 时才询问本地小模型，且结果必须落在规则白名单内。</p>
+        </div>
+        <div class="card" style="margin-top:14px">
+          <h3>实体与关键词</h3>
+          <p>抽取元件编号（C1/R2）、参数值（100nF / 330Ω / 16MHz）、数量与动作；40+ 组同义词词典 + SequenceMatcher 模糊匹配，输出直接注入 LLM Prompt 抑制参数幻觉。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="topbar"><span class="dot"></span> EDA AGENT <span class="sep">/</span> v3.8.0 <span class="right">核心算法原理</span></div>
+  <div class="foot"><span>02 核心算法原理</span><span>08</span><span class="bar"><i style="width:44%"></i></span></div>
+</section>
+
+<!-- 9 生成与自纠 -->
+<section class="page">
+  <div class="inner">
+    <div class="kicker">02 · ALGORITHM 2 / GENERATION</div>
+    <h2 class="title">结构化生成：<em>校验—自纠—净化—降级</em>四道闸门</h2>
+    <div class="flow" style="margin-top:34px">
+      <div class="node"><b>LLM</b>system 约束<br>符号目录 + few-shot</div><div class="arrow">›</div>
+      <div class="node"><b>JSON 解析</b>json_mode<br>严格结构</div><div class="arrow">›</div>
+      <div class="node hot"><b>硬校验</b>引脚合法<br>一点一网 / 型号</div><div class="arrow">›</div>
+      <div class="node"><b>定向自纠 ×2</b>把错误原文<br>回灌模型</div><div class="arrow">›</div>
+      <div class="node"><b>容错净化</b>只删非法引脚<br>保住点名芯片</div><div class="arrow">›</div>
+      <div class="node"><b>模板兜底</b>加权信号匹配<br>23 块离线板</div>
+    </div>
+    <div class="grid2" style="margin-top:28px;gap:18px">
+      <div class="card">
+        <h3>为什么需要四道闸门</h3>
+        <p>大模型会按通用知识编造字母引脚（如 LED2.K）、把同一引脚接到两个网络、或用近似芯片替换用户点名的型号。<span class="accent">这些错误在原理图上看着正常，上电就是短路。</span></p>
+      </div>
+      <div class="card">
+        <h3>工程效果</h3>
+        <p>自纠前先报错再修，避免整板重生成；自纠失败不再整板掉模板，而是净化保住全部点名器件。62 块高难度压测驱动了型号保真与功能落地两轮改进。</p>
+      </div>
+    </div>
+  </div>
+  <div class="topbar"><span class="dot"></span> EDA AGENT <span class="sep">/</span> v3.8.0 <span class="right">核心算法原理</span></div>
+  <div class="foot"><span>02 核心算法原理</span><span>09</span><span class="bar"><i style="width:50%"></i></span></div>
+</section>
+
+<!-- 10 本地小模型 -->
+<section class="page">
+  <div class="inner">
+    <div class="kicker">02 · ALGORITHM 3 / LOCAL MODEL</div>
+    <h2 class="title">本地小模型：<em>置信度门控</em>下的三类子任务接管</h2>
+    <div class="grid2" style="margin-top:22px;gap:18px">
+      <div>
+        <div class="card">
+          <h3>模型与推理</h3>
+          <p>Qwen3-0.6B + LoRA（rank 16 / alpha 32），len 448、greedy、≤96 token；bf16（RTX 5060 Laptop 8GB），首次加载 14~18 秒，之后 <span class="accent">1.8~3.4 秒/条</span>。</p>
+        </div>
+        <div class="formula" style="margin-top:14px">confidence = exp( (1/N) Σ log p(yₜ | y&lt;ₜ, x) )
+
+accept ⟺ JSON 合法 ∧ conf ≥ threshold(task)
+空结果 → conf 压到 0.4（不许「什么都没抽到」算成功）</div>
+      </div>
+      <div>
+        <div class="card">
+          <h3>三类任务与阈值</h3>
+          <table class="tbl">
+            <tr><th>任务</th><th>输出</th><th>门控</th></tr>
+            <tr><td>extract_chips</td><td>点名型号列表</td><td>符号表二次校验</td></tr>
+            <tr><td>classify_intent</td><td>9 类意图</td><td>规则强命中优先</td></tr>
+            <tr><td>classify_features</td><td>功能词列表</td><td>显式开关才并入</td></tr>
+          </table>
+          <p style="margin-top:9px">阈值按任务后缀覆盖：<span class="mono" style="font-size:12px">EDA_AGENT_LOCAL_THRESHOLD_INTENT</span> 等。</p>
+        </div>
+        <div class="card" style="margin-top:14px">
+          <h3>词表归一（v3.8）</h3>
+          <p>104 个规范词 + 143 条别名，训练标注 / 评测 / 线上后处理共用 <span class="mono" style="font-size:12px">backend/features.py</span>；大小写不敏感，异义词拆开，不再把「电池备份」压成「非易失存储」。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="topbar"><span class="dot"></span> EDA AGENT <span class="sep">/</span> v3.8.0 <span class="right">核心算法原理</span></div>
+  <div class="foot"><span>02 核心算法原理</span><span>10</span><span class="bar"><i style="width:56%"></i></span></div>
+</section>
+
+<!-- 11 KiCad 生成 -->
+<section class="page">
+  <div class="inner">
+    <div class="kicker">02 · ALGORITHM 4 / KICAD GENERATOR</div>
+    <h2 class="title">自研 KiCad 生成器：<em>从网表到可制造的板子</em></h2>
+    <div class="grid2" style="margin-top:24px;gap:18px">
+      <div class="card" style="min-height:330px">
+        <h3>原理图 .kicad_sch</h3>
+        <ul>
+          <li>113 个器件符号，s-expression 独立生成，兼容 KiCad 9/10</li>
+          <li>每条网络生成真实 <span class="accent">wire + junction</span>，不再「每引脚一个标签」</li>
+          <li>竖线走在模块间隙不穿元件；未连接引脚自动 no_connect</li>
+          <li>正交走线：引脚 stub → 垂直支线 → 水平主干</li>
+          <li>纸张按内容自适应 A4 / A3，横竖版自动切换</li>
+        </ul>
+      </div>
+      <div class="card" style="min-height:330px">
+        <h3>PCB .kicad_pcb</h3>
+        <ul>
+          <li>从本机 155 个官方 <span class="mono" style="font-size:12px">.pretty</span> 库内联真实封装：焊盘 / 丝印 / courtyard / 3D 模型</li>
+          <li>焊盘按网表挂 <span class="mono" style="font-size:12px">(net N "NAME")</span>，不是空壳板框</li>
+          <li>按 courtyard 尺寸做模块化排版 + 流式换行，板框自适应并倒圆角</li>
+          <li>大板自动加 4 个 M3 安装孔；库里没有就按管脚数合成规整封装</li>
+          <li>23 块模板经 KiCad 10 实测 <span class="accent">ERC / DRC 0 错误</span></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="topbar"><span class="dot"></span> EDA AGENT <span class="sep">/</span> v3.8.0 <span class="right">核心算法原理</span></div>
+  <div class="foot"><span>02 核心算法原理</span><span>11</span><span class="bar"><i style="width:61%"></i></span></div>
+</section>
+
+<!-- 12 模拟退火 -->
+<section class="page">
+  <div class="inner">
+    <div class="kicker">02 · ALGORITHM 5 / PLACEMENT</div>
+    <h2 class="title">PCB 布局：<em>模拟退火 + 严格分离后处理</em></h2>
+    <div class="grid2" style="margin-top:22px;gap:20px">
+      <div>
+        <div class="formula">Cost = HPWL(net)
+     + 12.0 × Σ 重叠面积
+     + 0.35 × Σ 组内质心离散度
+     + 8.0 × Σ 越界距离
+
+T(t) = 3.0 × (1 − t/2200) + 0.02
+接受：ΔC &lt; 0 或 exp(−ΔC/T) &gt; rand()</div>
+        <div class="card" style="margin-top:14px">
+          <h3>为什么不用纯贪心</h3>
+          <p>12% 概率交换两个元件帮助跳出局部最优；软重叠允许换取更短线长，但退火结束后用 80 轮沿最小分离轴推开，保证 courtyard <span class="accent">完全不重叠</span>（额外留 0.6mm 布线通道）。</p>
+        </div>
+      </div>
+      <div>
+        <div class="card">
+          <h3>算法流程</h3>
+          <div class="flow flow-col">
+            <div class="node"><b>1</b>网表构建元件亲和度图</div>
+            <div class="node"><b>2</b>按亲和度排序，√n 列初始布局</div>
+            <div class="node"><b>3</b>网格吸附 + 2200 次扰动 / 交换</div>
+            <div class="node"><b>4</b>线性降温，保留全局最优</div>
+            <div class="node hot"><b>5</b>courtyard 严格分离 + 归一化到正坐标</div>
+          </div>
+        </div>
+        <div class="card" style="margin-top:14px">
+          <h3>可复现性</h3>
+          <p>固定随机种子 42；输出 hpwl / overlaps / cost 指标随工程文件落盘，便于回归对比。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="topbar"><span class="dot"></span> EDA AGENT <span class="sep">/</span> v3.8.0 <span class="right">核心算法原理</span></div>
+  <div class="foot"><span>02 核心算法原理</span><span>12</span><span class="bar"><i style="width:67%"></i></span></div>
+</section>
+
+<!-- 13 自检评分 -->
+<section class="page">
+  <div class="inner">
+    <div class="kicker">02 · ALGORITHM 6 / VERIFICATION</div>
+    <h2 class="title">自检闭环与<em>可解释评分</em></h2>
+    <div class="grid2" style="margin-top:22px;gap:20px">
+      <div>
+        <div class="card">
+          <h3>三层验证</h3>
+          <ul>
+            <li><b>网表检查</b>：短路、悬空引脚、电源/地脚、位号唯一性</li>
+            <li><b>静态通电模拟</b>：建元件连通图做 BFS，判断电源轨闭环 + 信号链可达；预留孤立簇不误判 NG</li>
+            <li><b>官方工具</b>：kicad-cli 跑 ERC/DRC；必要时自动移除短路引脚、加大间距重布</li>
+          </ul>
+        </div>
+        <div class="formula" style="margin-top:14px;font-size:13px">注：通电模拟是网表级电气推理，非 SPICE 瞬态仿真；
+ngspice 可用时补做工作点分析，不可用则回退静态 BFS。</div>
+      </div>
+      <div>
+        <div class="card">
+          <h3>100 分制三维评分</h3>
+          <div class="barrow"><span class="name">元件选取 35</span><span class="track"><span class="fill" style="width:100%"></span></span><span class="val">35</span></div>
+          <div class="barrow"><span class="name">连线正确 35</span><span class="track"><span class="fill" style="width:100%"></span></span><span class="val">35</span></div>
+          <div class="barrow"><span class="name">功能实现 30</span><span class="track"><span class="fill" style="width:100%"></span></span><span class="val">30</span></div>
+          <p style="margin-top:12px">点名型号保真 20 · 器件合法 10 · 位号唯一 5；网表结构 12 · 通电模拟 12 · ERC/DRC 11；功能证据 24 · 电源地回路 6。</p>
+        </div>
+        <div class="card" style="margin-top:14px">
+          <h3>校准与解释</h3>
+          <p>11 例黄金集（含 3 个缺陷样本）拟合权重：<span class="accent">Pearson 0.96、MAE 7.0</span>。输出 S/A/B/C/D/E 等级与逐条扣分明细，可在前端点击扣分跳转到对应元件。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="topbar"><span class="dot"></span> EDA AGENT <span class="sep">/</span> v3.8.0 <span class="right">核心算法原理</span></div>
+  <div class="foot"><span>02 核心算法原理</span><span>13</span><span class="bar"><i style="width:72%"></i></span></div>
+</section>
+
+<!-- 14 章节页 03 -->
+<section class="page">
+  <div class="inner" style="display:flex;flex-direction:column;justify-content:center">
+    <div class="section-num">03</div>
+    <div class="section-title">工程实现与评测</div>
+    <div class="section-sub">不报虚高数字：门控只看真实原始样本。</div>
+    <div class="section-items">
+      <div><span>①</span>真实集评测结果</div>
+      <div><span>②</span>运营与交付能力</div>
+      <div><span>③</span>部署与回归</div>
+    </div>
+  </div>
+  <div class="foot"><span>03 / 04</span><span class="bar"><i style="width:78%"></i></span></div>
+</section>
+
+<!-- 15 评测结果 -->
+<section class="page">
+  <div class="inner">
+    <div class="kicker">03 · EVALUATION</div>
+    <h2 class="title">v3.8.0 评测：<em>真实集口径</em>，达标就接管，不达标就退守</h2>
+    <div style="margin-top:22px">
+      <table class="tbl">
+        <tr><th>任务</th><th>样本组</th><th>v3.4</th><th>v3.7</th><th>v3.8</th><th>门槛</th><th>结论</th></tr>
+        <tr><td>型号抽取 F1</td><td>真实 11</td><td>0.899</td><td>0.892</td><td class="accent" style="font-weight:700">0.895</td><td>≥0.85</td><td class="accent">通过 · 接管</td></tr>
+        <tr><td>意图分类 acc</td><td>真实 15</td><td>0.867</td><td>0.940</td><td>0.867</td><td>≥0.90</td><td class="warn">未达标 · 规则主链路</td></tr>
+        <tr><td>功能词 fuzzy F1</td><td>真实 19</td><td>0.594</td><td>0.538</td><td class="accent" style="font-weight:700">0.665</td><td>≥0.80</td><td class="warn">未达标 · 显式开关</td></tr>
+        <tr><td>功能词 fuzzy F1</td><td>合成 10</td><td>—</td><td>0.945</td><td>0.975</td><td>仅观察</td><td>不计入门控</td></tr>
+      </table>
+    </div>
+    <div class="grid2" style="margin-top:22px;gap:18px">
+      <div class="card">
+        <h3>一次重要的「自我证伪」</h3>
+        <p>v3.7 报告的 0.813 是<span class="warn">换卷虚高</span>：同一批 19 条真实需求盲评，v3.7 只有 0.538，反而低于 v3.4 的 0.628；0.813 来自 train/eval 共用模板的合成卷。</p>
+      </div>
+      <div class="card">
+        <h3>这版做了什么</h3>
+        <p>词表拆开 15+ 个被误并的异义词；合成样本从 60 字模板串改为平均 152 字真实设计段落；门控按 source 分组，<span class="accent">verdict 只看真实原始样本</span>。宁可报 0.665 的真分数。</p>
+      </div>
+    </div>
+  </div>
+  <div class="topbar"><span class="dot"></span> EDA AGENT <span class="sep">/</span> v3.8.0 <span class="right">工程实现与评测</span></div>
+  <div class="foot"><span>03 工程实现与评测</span><span>15</span><span class="bar"><i style="width:83%"></i></span></div>
+</section>
+
+<!-- 16 工程化 -->
+<section class="page">
+  <div class="inner">
+    <div class="kicker">03 · ENGINEERING</div>
+    <h2 class="title">从「能跑」到<em>能上线、能运营</em></h2>
+    <div class="grid2" style="margin-top:24px;gap:16px">
+      <div class="card"><h3>账号与限流</h3><p>PBKDF2-SHA256（26 万次）+ Bearer 令牌；admin / editor / viewer 三级角色；60 秒滑动窗口（读 240 / 分，写 60 / 分）；每日生成配额 100 次，只算真正生成动作。</p></div>
+      <div class="card"><h3>批量与配额</h3><p>多行需求一次提交、逐条入队；<span class="accent">按批预算</span>超限整单拒绝（429）；失败/取消条目惰性对账返还配额，幂等持久化；<span class="accent">断点续跑</span>只重提失败条目，子批次 parent 追溯。</p></div>
+      <div class="card"><h3>备份与同步</h3><p>`.edabak` 一键打包会话 / 工程 / 分享页 / 知识库 / 设置，恢复前自动快照；SQLite 用 VACUUM INTO 取一致性快照；自带最小 HTTP 同步服务端支持团队共享。</p></div>
+      <div class="card"><h3>交付与回归</h3><p>GitHub Actions 每次 push 跑单测 + 11 项冒烟，夜间全量回归；Inno Setup 安装包 / 免安装 exe 自动发布；`/api/metrics` 输出 JSON 与 Prometheus 格式。</p></div>
+    </div>
+    <div style="margin-top:18px;text-align:center">
+      <span class="tag">22 项词表单测</span><span class="tag">15 组回归</span><span class="tag">11 项冒烟全绿</span><span class="tag">Docker 一键部署</span><span class="tag">桌面端 WebView2</span>
+    </div>
+  </div>
+  <div class="topbar"><span class="dot"></span> EDA AGENT <span class="sep">/</span> v3.8.0 <span class="right">工程实现与评测</span></div>
+  <div class="foot"><span>03 工程实现与评测</span><span>16</span><span class="bar"><i style="width:89%"></i></span></div>
+</section>
+
+<!-- 17 章节页 04 -->
+<section class="page">
+  <div class="inner" style="display:flex;flex-direction:column;justify-content:center">
+    <div class="section-num">04</div>
+    <div class="section-title">总结与反思</div>
+    <div class="section-sub">做对了什么，哪里还不够，下一步往哪走。</div>
+    <div class="section-items">
+      <div><span>①</span>三项关键创新</div>
+      <div><span>②</span>两个未解问题</div>
+      <div><span>③</span>后续方向</div>
+    </div>
+  </div>
+  <div class="foot"><span>04 / 04</span><span class="bar"><i style="width:94%"></i></span></div>
+</section>
+
+<!-- 18 总结 -->
+<section class="page">
+  <div class="inner">
+    <div class="kicker">04 · CONCLUSION</div>
+    <h2 class="title">一句话总结：<em>能画板，更知道为什么这么画</em></h2>
+    <div class="grid3" style="margin-top:26px;gap:14px">
+      <div class="card"><h3>创新 ① 全链路闭环</h3><p>自然语言到 KiCad 可用工程，中间经过结构化约束、定向自纠、网表级通电模拟与 ERC/DRC 实测。</p></div>
+      <div class="card"><h3>创新 ② 分级可信接管</h3><p>本地小模型只做高频子任务，用置信度门控 + 符号表校验 + 真实集评测决定「能不能信」，不达标就退守规则。</p></div>
+      <div class="card"><h3>创新 ③ 诚实评测口径</h3><p>把合成卷虚高戳破，门控只看真实需求；词表统一让训练、评测、线上后处理说同一种语言。</p></div>
+    </div>
+    <div class="grid2" style="margin-top:18px;gap:14px">
+      <div class="card">
+        <h3>仍未解决</h3>
+        <p>① 0.6B 模型在多标签功能词概括上到顶（真实集 0.665）；② 意图分类回落到 0.867，暂未过 0.90 门槛。下一步考虑更大基座（Qwen3-1.7B）或扩充人工真实标注，而不是继续堆合成模板。</p>
+      </div>
+      <div class="card">
+        <h3>致谢</h3>
+        <p>感谢课程提供的选题与指导；感谢 KiCad、skidl、PCBGPT、Circuitron 等开源项目与文档。本项目为课程学习用途，AI 生成的电路仅供学习参考，量产前必须由专业工程师审核。</p>
+      </div>
+    </div>
+    <div style="margin-top:22px;text-align:center;font-size:22px;color:#7DD3FC;font-weight:700;letter-spacing:2px">谢谢各位老师，请批评指正。</div>
+  </div>
+  <div class="topbar"><span class="dot"></span> EDA AGENT <span class="sep">/</span> v3.8.0 <span class="right">总结与反思</span></div>
+  <div class="foot"><span>EDA AGENT · v3.8.0</span><span>18</span><span class="bar"><i style="width:100%"></i></span></div>
+</section>
+
+</body>
+</html>

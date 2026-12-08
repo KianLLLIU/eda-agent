@@ -1,0 +1,485 @@
+{
+ "model": "E:/models/Qwen3-0.6B",
+ "adapter": "E:/eda-train-out/qwen3-0.6b-eda-lora-v3",
+ "data": "tests/eval-real-features19.jsonl",
+ "n": 19,
+ "seconds": 33.5,
+ "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU",
+ "summary": {
+  "classify_features": {
+   "n": 19,
+   "json_ok_rate": 1.0,
+   "avg_conf": 0.866,
+   "precision": 0.539,
+   "recall": 0.568,
+   "f1": 0.551,
+   "accuracy": 0.0,
+   "fuzzy_precision": 0.612,
+   "fuzzy_recall": 0.651,
+   "fuzzy_f1": 0.628
+  }
+ },
+ "verdict": {
+  "extract_chips": {
+   "metric": "f1",
+   "need": 0.85,
+   "got": null,
+   "pass": false
+  },
+  "classify_features": {
+   "metric": "fuzzy_f1",
+   "need": 0.8,
+   "got": 0.628,
+   "pass": false
+  },
+  "classify_intent": {
+   "metric": "accuracy",
+   "need": 0.9,
+   "got": null,
+   "pass": false
+  }
+ },
+ "details": [
+  {
+   "task": "classify_features",
+   "conf": 0.87,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "实时时钟",
+     "I2C",
+     "方波输出",
+     "备份电池",
+     "上拉"
+    ]
+   },
+   "gold": {
+    "features": [
+     "实时时钟",
+     "电池备份",
+     "方波输出",
+     "I2C"
+    ]
+   },
+   "raw": "{\"features\": [\"实时时钟\", \"I2C\", \"方波输出\", \"备份电池\", \"上拉\"]}"
+  },
+  {
+   "task": "classify_features",
+   "conf": 0.86,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "H桥驱动",
+     "RPWM控制",
+     "电流检测",
+     "储能电容"
+    ]
+   },
+   "gold": {
+    "features": [
+     "大电流H桥",
+     "电流检测",
+     "使能控制",
+     "储能电容"
+    ]
+   },
+   "raw": "{\"features\": [\"H桥驱动\", \"RPWM控制\", \"电流检测\", \"储能电容\"]}"
+  },
+  {
+   "task": "classify_features",
+   "conf": 0.822,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "级联",
+     "LED点阵",
+     "移位寄存",
+     "IO扩展",
+     "去耦"
+    ]
+   },
+   "gold": {
+    "features": [
+     "移位寄存器",
+     "级联",
+     "LED点阵",
+     "PWM调光"
+    ]
+   },
+   "raw": "{\"features\": [\"级联\", \"LED点阵\", \"移位寄存\", \"IO扩展\", \"去耦\"]}"
+  },
+  {
+   "task": "classify_features",
+   "conf": 0.891,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "CAN总线",
+     "SPI接口",
+     "终端电阻",
+     "按扭复位"
+    ]
+   },
+   "gold": {
+    "features": [
+     "CAN总线",
+     "SPI接口",
+     "终端电阻",
+     "中断输出"
+    ]
+   },
+   "raw": "{\"features\": [\"CAN总线\", \"SPI接口\", \"终端电阻\", \"按扭复位\"]}"
+  },
+  {
+   "task": "classify_features",
+   "conf": 0.821,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "电流采样",
+     "恒流源",
+     "功率因数校正",
+     "OLED显示"
+    ]
+   },
+   "gold": {
+    "features": [
+     "恒流负载",
+     "电流采样",
+     "功率MOSFET",
+     "温控散热"
+    ]
+   },
+   "raw": "{\"features\": [\"电流采样\", \"恒流源\", \"功率因数校正\", \"OLED显示\"]}"
+  },
+  {
+   "task": "classify_features",
+   "conf": 0.885,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "施密特整形",
+     "高速采样",
+     "码库存储",
+     "状态指示",
+     "电平转换",
+     "上位机通信"
+    ]
+   },
+   "gold": {
+    "features": [
+     "施密特触发",
+     "信号整形",
+     "码库存储",
+     "测试点",
+     "LED指示"
+    ]
+   },
+   "raw": "{\"features\": [\"施密特整形\", \"高速采样\", \"码库存储\", \"状态指示\", \"电平转换\", \"上位机通信\"]}"
+  },
+  {
+   "task": "classify_features",
+   "conf": 0.878,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "无线通信",
+     "湿度检测",
+     "光照检测",
+     "太阳能充电",
+     "休眠唤醒"
+    ]
+   },
+   "gold": {
+    "features": [
+     "无线通信",
+     "温湿度采集",
+     "光照检测",
+     "太阳能充电",
+     "AD采集"
+    ]
+   },
+   "raw": "{\"features\": [\"无线通信\", \"湿度检测\", \"光照检测\", \"太阳能充电\", \"休眠唤醒\"]}"
+  },
+  {
+   "task": "classify_features",
+   "conf": 0.902,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "DA输出",
+     "滤波",
+     "功放",
+     "存储",
+     "定时"
+    ]
+   },
+   "gold": {
+    "features": [
+     "DA输出",
+     "滤波",
+     "音频功放",
+     "音量调节",
+     "码库存储"
+    ]
+   },
+   "raw": "{\"features\": [\"DA输出\", \"滤波\", \"功放\", \"存储\", \"定时\"]}"
+  },
+  {
+   "task": "classify_features",
+   "conf": 0.759,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "脉冲输出",
+     "DDS波形生成",
+     "运放调理",
+     "开关保护"
+    ]
+   },
+   "gold": {
+    "features": [
+     "DDS信号源",
+     "方波输出",
+     "运放调理",
+     "限流",
+     "光耦隔离"
+    ]
+   },
+   "raw": "{\"features\": [\"脉冲输出\", \"DDS波形生成\", \"运放调理\", \"开关保护\"]}"
+  },
+  {
+   "task": "classify_features",
+   "conf": 0.849,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "三轴加速度",
+     "气压高度",
+     "无线通信",
+     "码库存储"
+    ]
+   },
+   "gold": {
+    "features": [
+     "三轴加速度",
+     "气压检测",
+     "无线通信",
+     "码库存储",
+     "I2C上拉"
+    ]
+   },
+   "raw": "{\"features\": [\"三轴加速度\", \"气压高度\", \"无线通信\", \"码库存储\"]}"
+  },
+  {
+   "task": "classify_features",
+   "conf": 0.828,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "双OLED显示",
+     "I2C地址选择",
+     "EEPROM存储",
+     "上拉/跳线"
+    ]
+   },
+   "gold": {
+    "features": [
+     "I2C上拉",
+     "地址选择",
+     "码库存储",
+     "OLED显示",
+     "跳线兼容"
+    ]
+   },
+   "raw": "{\"features\": [\"双OLED显示\", \"I2C地址选择\", \"EEPROM存储\", \"上拉/跳线\"]}"
+  },
+  {
+   "task": "classify_features",
+   "conf": 0.689,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "升降压",
+     "多路供电",
+     "电平控制",
+     "指示状态"
+    ]
+   },
+   "gold": {
+    "features": [
+     "升降压",
+     "线性稳压",
+     "电源好信号",
+     "状态指示",
+     "电源滤波"
+    ]
+   },
+   "raw": "{\"features\": [\"升降压\", \"多路供电\", \"电平控制\", \"指示状态\"]}"
+  },
+  {
+   "task": "classify_features",
+   "conf": 0.79,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "WiFi模块",
+     "有线网口",
+     "OLED显示",
+     "温湿度采集",
+     "电容耦合",
+     "码库存储"
+    ]
+   },
+   "gold": {
+    "features": [
+     "WiFi模块",
+     "以太网",
+     "温湿度采集",
+     "继电器控制",
+     "码库存储"
+    ]
+   },
+   "raw": "{\"features\": [\"WiFi模块\", \"有线网口\", \"OLED显示\", \"温湿度采集\", \"电容耦合\", \"码库存储\"]}"
+  },
+  {
+   "task": "classify_features",
+   "conf": 0.9,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "RFID识别",
+     "指纹识别",
+     "电锁开锁",
+     "OLED显示",
+     "电平转换",
+     "防尾随"
+    ]
+   },
+   "gold": {
+    "features": [
+     "RFID识别",
+     "继电器开锁",
+     "码库存储",
+     "OLED显示",
+     "声光报警"
+    ]
+   },
+   "raw": "{\"features\": [\"RFID识别\", \"指纹识别\", \"电锁开锁\", \"OLED显示\", \"电平转换\", \"防尾随\"]}"
+  },
+  {
+   "task": "classify_features",
+   "conf": 0.907,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "AD采集",
+     "运放调理",
+     "气压检测",
+     "加速度测量",
+     "无线上传",
+     "充电",
+     "基准源"
+    ]
+   },
+   "gold": {
+    "features": [
+     "多传感器",
+     "AD采集",
+     "运放调理",
+     "基准源",
+     "WiFi上传"
+    ]
+   },
+   "raw": "{\"features\": [\"AD采集\", \"运放调理\", \"气压检测\", \"加速度测量\", \"无线上传\", \"充电\", \"基准源\"]}"
+  },
+  {
+   "task": "classify_features",
+   "conf": 0.8,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "运放调理",
+     "差分采样",
+     "IV变换",
+     "PID控制",
+     "基准源",
+     "DAC输出",
+     "运放供电",
+     "AD采集",
+     "LED指示",
+     "量程切换",
+     "双电源隔离",
+     "TVS保护"
+    ]
+   },
+   "gold": {
+    "features": [
+     "DA输出",
+     "仪表放大",
+     "差分采样",
+     "基准源",
+     "AD采集",
+     "升降压",
+     "可调稳压",
+     "线性稳压",
+     "IO扩展",
+     "继电器控制",
+     "地隔离",
+     "TVS保护",
+     "去耦",
+     "运放调理"
+    ]
+   },
+   "raw": "{\"features\": [\"运放调理\", \"差分采样\", \"IV变换\", \"PID控制\", \"基准源\", \"DAC输出\", \"运放供电\", \"AD采集\", \"LED指示\", \"量程切换\", \"双电源隔离\", \"TVS保护\"]}"
+  },
+  {
+   "task": "classify_features",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "人体感应"
+    ]
+   },
+   "gold": {
+    "features": [
+     "人体感应"
+    ]
+   },
+   "raw": "{\"features\": [\"人体感应\"]}"
+  },
+  {
+   "task": "classify_features",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "WiFi"
+    ]
+   },
+   "gold": {
+    "features": [
+     "WiFi"
+    ]
+   },
+   "raw": "{\"features\": [\"WiFi\"]}"
+  },
+  {
+   "task": "classify_features",
+   "conf": 1.0,
+   "json_ok": true,
+   "pred": {
+    "features": [
+     "电池均衡"
+    ]
+   },
+   "gold": {
+    "features": [
+     "电池均衡"
+    ]
+   },
+   "raw": "{\"features\": [\"电池均衡\"]}"
+  }
+ ]
+}
