@@ -376,7 +376,7 @@ class JobManager:
 
     def _run_design_direct(self, job: Job, requirement: str) -> dict:
         """直连生成：跳过对话层，用于需要精确对齐 expect_* 的评测场景。"""
-        from .agent import extract_keywords, generate_design_json, nlu
+        from .agent import extract_keywords, generate_design_selfhealed, nlu
         from .main import assemble_result
 
         p = job.payload
@@ -384,8 +384,8 @@ class JobManager:
         style = p.get("style", "classic")
 
         self._update(job, 20, "generating", "模型生成设计中")
-        design, mode = generate_design_json(requirement, use_llm=p.get("use_llm"),
-                                            difficulty=difficulty)
+        design, mode, heal = generate_design_selfhealed(
+            requirement, use_llm=p.get("use_llm"), difficulty=difficulty)
         self._update(job, 65, "assembling", "生成 KiCad 工程与报告")
         result = assemble_result(design, requirement, mode, difficulty, style,
                                  expect_chips=p.get("expect_chips"),
@@ -393,6 +393,7 @@ class JobManager:
         self._update(job, 90, "finalizing", "整理输出")
         result["keywords"] = extract_keywords(requirement)
         result["analysis"] = nlu.analyze(requirement)
+        result["selfheal_trace"] = heal
         return result
 
 

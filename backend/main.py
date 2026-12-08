@@ -44,6 +44,7 @@ from . import config, kicad_detect, limits as limits_mod, offline_library
 from . import metrics as metrics_mod, report_pdf, workspace as ws
 from .agent import (
     generate_design_json,
+    generate_design_selfhealed,
     apply_revision,
     extract_keywords,
     build_project_files,
@@ -590,10 +591,11 @@ def status():
 def generate(req: GenerateRequest):
     """步骤一：自然语言 → 设计 JSON（BOM + 网表）"""
     try:
-        design, mode = generate_design_json(req.requirement, use_llm=req.use_llm)
+        design, mode, heal = generate_design_selfhealed(req.requirement, use_llm=req.use_llm)
     except Exception as e:  # noqa: BLE001
         raise HTTPException(status_code=400, detail=f"生成失败: {e}") from e
-    return {"design": design, "mode": mode, "analysis": nlu.analyze(req.requirement)}
+    return {"design": design, "mode": mode, "selfheal_trace": heal,
+            "analysis": nlu.analyze(req.requirement)}
 
 
 @app.post("/api/build")
@@ -624,12 +626,14 @@ def build(req: BuildRequest):
 def design_once(req: GenerateRequest, request: Request):
     """一步到位：自然语言 → 完整工程 + 全部报告 + 三维评分 + 实时构图 SVG"""
     _consume_quota(_owner(request))
-    design, mode = generate_design_json(req.requirement, use_llm=req.use_llm, difficulty=req.difficulty)
+    design, mode, heal = generate_design_selfhealed(
+        req.requirement, use_llm=req.use_llm, difficulty=req.difficulty)
     result = assemble_result(design, req.requirement, mode, req.difficulty, req.style,
                              expect_chips=req.expect_chips,
                              expect_features=req.expect_features)
     result["keywords"] = extract_keywords(req.requirement)
     result["analysis"] = nlu.analyze(req.requirement)
+    result["selfheal_trace"] = heal
     return result
 
 
@@ -930,13 +934,14 @@ def handle_chat(req: ChatRequest, owner: str = "local"):
         reply_pack = assistant.build_reply(analysis, {**ctx, "has_design": False})
         if not req.quota_prepaid:
             _consume_quota(owner)
-        design, mode = generate_design_json(
+        design, mode, heal = generate_design_selfhealed(
             analysis.get("colloquial_expanded") or message,
             use_llm=req.use_llm, difficulty=req.difficulty,
             analysis=analysis, context=conv.context_summary())
         result = assemble_result(design, message, mode, req.difficulty, req.style,
                                  project_name=req.project_name)
         result["keywords"] = nlu.keyword_terms(analysis)
+        result["selfheal_trace"] = heal
 
     else:  # generate / unknown
         if intent == "unknown" or (analysis["intent"].get("fallback") and not has_design):
@@ -945,12 +950,13 @@ def handle_chat(req: ChatRequest, owner: str = "local"):
         gen_requirement = analysis.get("colloquial_expanded") or message
         if not req.quota_prepaid:
             _consume_quota(owner)
-        design, mode = generate_design_json(
+        design, mode, heal = generate_design_selfhealed(
             gen_requirement, use_llm=req.use_llm, difficulty=req.difficulty,
             analysis=analysis, context=conv.context_summary())
         result = assemble_result(design, message, mode, req.difficulty, req.style,
                                  project_name=req.project_name)
         result["keywords"] = nlu.keyword_terms(analysis)
+        result["selfheal_trace"] = heal
         if analysis.get("colloquial"):
             result["colloquial_inference"] = analysis["colloquial"]
 

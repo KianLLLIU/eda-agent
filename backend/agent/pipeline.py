@@ -288,6 +288,163 @@ def generate_design_json(requirement: str, use_llm: bool = None,
 
 
 # ---------------------------------------------------------------------------
+# v3.9 电气自愈：自检级失败 → 结构化诊断 → LLM 修复 → 复检（最多 N 轮）
+#
+# 背景：generate_design_json 的自纠只覆盖 JSON 校验层（DesignError：引脚
+# 格式、跨网复用等），而 selfcheck 发现的电气级问题（IC 没接电源、元件
+# 悬空、单端网络、通电模拟失败）此前只写进报告给人看。本环节把这些失败
+# 结构化后回注生成层，让模型在「交付给布线自检」之前先修一轮。
+#
+# 职责边界（与 selfcheck.auto_fix 不重复）：
+#   - PIN_IN_TWO_NETS / NO_GROUND 由 selfcheck.auto_fix 规则修正，不在此处理；
+#   - 这里只处理规则修不了的电气问题，以及通电模拟整体失败。
+# ---------------------------------------------------------------------------
+SELFHEAL_ISSUE_CODES = {
+    "IC_NO_POWER",        # IC 没有任何引脚接电源网络
+    "IC_NO_GROUND",       # IC 没有任何引脚接地网络
+    "UNWIRED_COMPONENT",  # 元件完全悬空
+    "UNWIRED_CONNECTOR",  # 接口悬空（外部信号无法进出）
+    "SINGLE_PIN_NET",     # 信号网络单端（漏连）
+    "PIN_UNKNOWN_REF",    # 网表引用了不存在的元件（结构损坏）
+}
+
+# 强触发码：命中即自愈。IC 供电缺失虽是 warning 级，但电气上是硬失败；
+# UNWIRED_*/SINGLE_PIN_NET 只在其它原因已触发修复时搭车进诊断清单
+# （接口预留、孤立晶振座等合法悬空不应单独触发一轮 LLM 修复）。
+SELFHEAL_STRONG_CODES = {"PIN_UNKNOWN_REF", "IC_NO_POWER", "IC_NO_GROUND"}
+
+
+def _heal_score(issues, power) -> int:
+    """修复质量分数（越小越好），扣分口径与 selfcheck 的评分保持一致。"""
+    errors = sum(1 for i in issues if i.severity == "error")
+    warnings = sum(1 for i in issues if i.severity == "warning")
+    return errors * 15 + warnings * 3 + (0 if (power or {}).get("ok") else 20)
+
+
+def _heal_trigger(issues, power) -> bool:
+    """是否需要自愈：命中强触发码（IC 供电缺失 / 结构损坏），或通电模拟失败。
+
+    UNWIRED_*/SINGLE_PIN_NET 等 warning 级问题不单独触发——很多是合法的
+    外部接口预留（v2.9.2 压测结论），单独为此烧一轮 LLM 得不偿失。
+    """
+    if not (power or {}).get("ok", False):
+        return True
+    return any(i.code in SELFHEAL_STRONG_CODES for i in issues)
+
+
+def _heal_feedback(issues, power) -> str:
+    """把电气失败结构化为给 LLM 的诊断清单（只列必须修的项）。"""
+    lines = []
+    for i in issues:
+        if i.severity == "error" or i.code in SELFHEAL_ISSUE_CODES:
+            lines.append("- [%s] %s" % (i.code, i.message))
+    if power and not power.get("ok"):
+        lines.append(
+            "- [POWER_ON_FAIL] %s（电源回路闭合=%s，信号链可达=%s）"
+            % (power.get("verdict", ""),
+               power.get("power_loop_closed"),
+               power.get("signal_chain_reachable")))
+    return "\n".join(lines)
+
+
+def electrical_selfheal(design, requirement, max_rounds=None):
+    """电气自愈主循环。返回 (design, mode_suffix, trace)。
+
+    - 只在 LLM 可用且存在规则修不了的电气问题时触发；
+    - 每轮把失败清单回注 LLM 修复，修复后复检，分数改善才接受；
+    - 修不好就如实保留原样并记录原因，绝不假装修复。
+    """
+    if os.environ.get("EDA_AI_SELFHEAL", "1") == "0":
+        return design, "", []
+    from .selfcheck import check_netlist, simulate_power_on  # 局部导入避免循环依赖
+
+    issues = check_netlist(design)
+    power = simulate_power_on(design)
+    if not _heal_trigger(issues, power):
+        return design, "", []
+
+    client = LLMClient()
+    if not client.available:
+        return design, "", []
+
+    if max_rounds is None:
+        max_rounds = max(1, int(os.environ.get("EDA_AI_SELFHEAL_ROUNDS", "2")))
+
+    trace = []
+    cur_design = design
+    cur_score = _heal_score(issues, power)
+    feedback = _heal_feedback(issues, power)
+    accepted_total = 0
+
+    for rnd in range(1, max_rounds + 1):
+        try:
+            content = client.chat_json(
+                [{"role": "system", "content": SYSTEM_PROMPT},
+                 {"role": "user", "content": (
+                     "用户需求：\n%s\n\n当前电路设计 JSON：\n%s\n\n"
+                     "电气自检发现以下硬性失败，必须修复：\n%s\n\n"
+                     "修复要求：\n"
+                     "1. 每个 IC 的电源脚接入电源网络（如 +5V / 3V3 / VCC），"
+                     "地脚接入地网络（GND / VSS）；\n"
+                     "2. 悬空元件要么接入正确网络，要么删除；单端信号网络要接全两端；\n"
+                     "3. 电源网络必须接到至少一个有源器件或连接器，形成供电回路；\n"
+                     "4. 只修复上述问题，其余元件、网络、参数保持不变；\n"
+                     "5. 引脚号必须使用符号表的数字编号，每个引脚只能属于一个网络。\n"
+                     "输出修复后的【完整】设计 JSON，只输出 JSON。"
+                     % (requirement,
+                        json.dumps(cur_design, ensure_ascii=False, indent=2),
+                        feedback))}],
+                temperature=0.0, json_mode=True, retries=1)
+            cand = validate_design(extract_json(content))
+            _assert_named_chips(cand, requirement)
+        except (LLMError, DesignError):
+            trace.append({"round": rnd, "accepted": False,
+                          "reason": "llm_or_validate_failed"})
+            continue
+
+        new_issues = check_netlist(cand)
+        new_power = simulate_power_on(cand)
+        new_score = _heal_score(new_issues, new_power)
+        accepted = new_score < cur_score
+        trace.append({
+            "round": rnd,
+            "accepted": accepted,
+            "score_before": cur_score,
+            "score_after": new_score,
+            "trigger": sorted({i.code for i in issues
+                               if i.code in SELFHEAL_ISSUE_CODES}
+                              | ({"POWER_ON_FAIL"} if not (power or {}).get("ok") else set())),
+        })
+        if accepted:
+            cur_design, cur_score = cand, new_score
+            issues, power = new_issues, new_power
+            feedback = _heal_feedback(issues, power)
+            accepted_total += 1
+            if not _heal_trigger(issues, power):
+                break  # 电气问题清零，提前结束
+
+    if accepted_total == 0:
+        return design, "", trace
+    return cur_design, "(电气自愈%d)" % accepted_total, trace
+
+
+def generate_design_selfhealed(requirement: str, use_llm: bool = None,
+                               difficulty: str = "intermediate",
+                               analysis: dict = None, context: str = ""):
+    """生成 + 电气自愈的完整入口。返回 (design, mode, selfheal_trace)。
+
+    模板模式（含 LLM 降级）不自愈：内置模板已通过自检，且无 LLM 无法修复。
+    """
+    design, mode = generate_design_json(requirement, use_llm=use_llm,
+                                        difficulty=difficulty,
+                                        analysis=analysis, context=context)
+    if not str(mode).startswith("llm"):
+        return design, mode, []
+    design2, suffix, trace = electrical_selfheal(design, requirement)
+    return design2, mode + suffix, trace
+
+
+# ---------------------------------------------------------------------------
 # 对话式修改：LLM 优先，离线规则兜底
 # ---------------------------------------------------------------------------
 def _clean_value(text: str) -> str:

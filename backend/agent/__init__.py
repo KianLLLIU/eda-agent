@@ -2,6 +2,8 @@
 """Agent 编排层：NLU 理解 → 设计生成 → 工程文件 / 对话助手"""
 from .pipeline import (
     generate_design_json,
+    generate_design_selfhealed,
+    electrical_selfheal,
     apply_revision,
     extract_keywords,
     build_project_files,
@@ -18,6 +20,8 @@ from . import dialogue
 
 __all__ = [
     "generate_design_json",
+    "generate_design_selfhealed",
+    "electrical_selfheal",
     "apply_revision",
     "extract_keywords",
     "build_project_files",
