@@ -103,6 +103,15 @@ jobs:
           Write-Host "Using ISCC: $iscc"
           "ISCC_PATH=$iscc" | Out-File -FilePath $env:GITHUB_ENV -Append
 
+      - name: Sync installer version from backend
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path backend/config.py -Pattern 'APP_VERSION = "([^"]+)"').Matches[0].Groups[1].Value
+          $iss = Get-Content installer/EDA-Agent.iss -Raw
+          $iss = $iss -replace '#define MyAppVersion "[^"]+"', "#define MyAppVersion `"$v`""
+          Set-Content installer/EDA-Agent.iss -Value $iss -NoNewline
+          Write-Host "installer version -> $v"
+
       - name: Compile Inno Setup installer
         shell: pwsh
         run: |
