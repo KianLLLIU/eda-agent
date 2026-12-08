@@ -1,0 +1,47 @@
+<Slide style={{ width: 1280, height: 720, padding: '48px 60px 60px 60px', background: '#FFFFFF', position: 'relative' }}>
+  <Box style={{ position: 'absolute', top: 0, left: 0, width: 1280, height: 8, background: '#1E4FA8' }} />
+  <Text style={{ fontSize: 34, color: '#0E3F8C', fontWeight: 'bold' }}>核心算法一：自然语言理解</Text>
+  <Box style={{ width: 1160, height: 1, background: '#D6DCE5', marginTop: 12 }} />
+  <Text style={{ fontSize: 18, color: '#4A5568', marginTop: 14 }}>纯标准库、离线可用：意图分类 + 实体抽取 + 同义词加权 + 模板语义匹配</Text>
+
+  <Box style={{ flexDirection: 'row', gap: 24, marginTop: 26, height: 410 }}>
+    <Box style={{ flex: 1, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: 24, flexDirection: 'column' }}>
+      <Text style={{ fontSize: 25, color: '#0E3F8C', fontWeight: 'bold' }}>① 加权意图分类</Text>
+      <Text style={{ fontSize: 18, color: '#4A5568', marginTop: 14, lineHeight: 1.7 }}>
+        10 类意图（生成/修改/解释/导出/模板/帮助/状态/重绘/新建/知识问答）。
+        关键词命中 +1，正则命中 +2，叠加类别权重 2~6，取最高分。
+        置信度 = 0.52 + min(score,12)×0.035，范围 0.52~0.98。
+      </Text>
+      <Box style={{ background: '#E8EFF8', borderRadius: 6, padding: 12, marginTop: 14 }}>
+        <Text style={{ fontSize: 16, color: '#0E3F8C', fontWeight: 'bold' }}>短词边界保护：长度 ≤2 的英文别名用 \b 匹配</Text>
+        <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 6 }}>避免字母 c 命中所有含 c 的单词</Text>
+      </Box>
+      <Box style={{ marginTop: 'auto' }}>
+        <Text style={{ fontSize: 17, color: '#1E4FA8', fontWeight: 'bold' }}>模糊匹配：SequenceMatcher ≥ 0.86</Text>
+        <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 6 }}>容忍拼写错误、复数与连字符变体</Text>
+      </Box>
+    </Box>
+    <Box style={{ flex: 1, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: 24, flexDirection: 'column' }}>
+      <Text style={{ fontSize: 25, color: '#0E3F8C', fontWeight: 'bold' }}>② 实体抽取与模板匹配</Text>
+      <Text style={{ fontSize: 18, color: '#4A5568', marginTop: 14, lineHeight: 1.7 }}>
+        正则抽取阻值、容值、电压、频率、元件编号（C1/R2）、数量与网络名。
+        40+ 组同义词归一化；23 块模板各带信号词表，命中即累加权重，取最高分作为离线选型。
+      </Text>
+      <Box style={{ background: '#E8EFF8', borderRadius: 6, padding: 12, marginTop: 14 }}>
+        <Text style={{ fontSize: 16, color: '#0E3F8C', fontWeight: 'bold' }}>例：led_chaser_4017 信号词</Text>
+        <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 6 }}>「4017」9 分 ·「流水灯」9 分 ·「依次点亮」7 分</Text>
+      </Box>
+      <Box style={{ marginTop: 'auto' }}>
+        <Text style={{ fontSize: 17, color: '#1E4FA8', fontWeight: 'bold' }}>知识问答三条件隔离</Text>
+        <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 6 }}>问句标志 + 排除绘图动词 + 排除指向当前电路</Text>
+      </Box>
+    </Box>
+  </Box>
+
+  <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 18, marginTop: 22, padding: '14px 22px', background: '#0E3F8C', borderRadius: 6 }}>
+    <Text style={{ fontSize: 17, color: '#FFC107', fontWeight: 'bold' }}>价值</Text>
+    <Text style={{ fontSize: 19, color: '#FFFFFF' }}>预解析结果注入 LLM Prompt，锁定参数、消除歧义，显著降低幻觉；无网时助手依然「听得懂人话」</Text>
+  </Box>
+  <Text style={{ position: 'absolute', bottom: 16, left: 60, fontSize: 14, color: '#4A5568' }}>EDA Agent · 山东大学未来技术学院</Text>
+  <Text style={{ position: 'absolute', bottom: 16, right: 60, fontSize: 14, color: '#1E4FA8' }}>06 / 14</Text>
+</Slide>

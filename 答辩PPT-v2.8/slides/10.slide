@@ -1,0 +1,48 @@
+<Slide style={{ width: 1280, height: 720, padding: '48px 60px 60px 60px', background: '#FFFFFF', position: 'relative' }}>
+  <Box style={{ position: 'absolute', top: 0, left: 0, width: 1280, height: 8, background: '#1E4FA8' }} />
+  <Text style={{ fontSize: 34, color: '#0E3F8C', fontWeight: 'bold' }}>电子技术知识库与讲解生成</Text>
+  <Box style={{ width: 1160, height: 1, background: '#D6DCE5', marginTop: 12 }} />
+  <Text style={{ fontSize: 18, color: '#4A5568', marginTop: 14 }}>助手既能画板，也能讲清为什么——知识蒸馏 + 结构化讲解</Text>
+
+  <Box style={{ flexDirection: 'row', gap: 24, marginTop: 26, height: 430 }}>
+    <Box style={{ flex: 1, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: 24, flexDirection: 'column' }}>
+      <Text style={{ fontSize: 25, color: '#0E3F8C', fontWeight: 'bold' }}>① 32 条知识蒸馏</Text>
+      <Text style={{ fontSize: 17, color: '#4A5568', marginTop: 14, lineHeight: 1.65 }}>
+        基础器件 / 电源 / 接口通信 / 设计常识四类。每条含 9 字段：
+        标题、别名、分类、简答、详解、公式、小贴士、延伸问题、id。
+      </Text>
+      <Box style={{ background: '#E8EFF8', borderRadius: 6, padding: 12, marginTop: 14 }}>
+        <Text style={{ fontSize: 16, color: '#0E3F8C', fontWeight: 'bold' }}>检索：别名精确命中 +10 / 标题 +8 / 中文二元组模糊 +6</Text>
+        <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 6 }}>例：限流电阻 R=(VCC−Vf)/If；去耦电容 0.1µF 贴近电源脚</Text>
+      </Box>
+      <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 14, lineHeight: 1.6 }}>
+        知识问答与绘图严格隔离：问句标志 + 排除绘图动词 + 排除指向当前电路，
+        命中后不写进需求档案，避免「什么是上拉电阻」污染画图需求。
+      </Text>
+      <Text style={{ fontSize: 17, color: '#1E4FA8', fontWeight: 'bold', marginTop: 'auto' }}>离线可答，在线由 LLM 基于知识库增强</Text>
+    </Box>
+    <Box style={{ flex: 1, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: 24, flexDirection: 'column' }}>
+      <Text style={{ fontSize: 25, color: '#0E3F8C', fontWeight: 'bold' }}>② 原理讲解与画图思路</Text>
+      <Text style={{ fontSize: 17, color: '#4A5568', marginTop: 14, lineHeight: 1.65 }}>
+        画完板子自动生成六节学习文档：总体方案、原理讲解、六步画图法、
+        自检通电复盘、学习要点、提交说明。可直接用于课程作业提交。
+      </Text>
+      <Box style={{ background: '#E8EFF8', borderRadius: 6, padding: 12, marginTop: 14 }}>
+        <Text style={{ fontSize: 16, color: '#0E3F8C', fontWeight: 'bold' }}>关键：器件类别 → 知识条目 ID 硬编码精确映射</Text>
+        <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 6 }}>不用模糊检索——否则 CD4017 会被误讲成 MOS 管</Text>
+      </Box>
+      <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 14, lineHeight: 1.6 }}>
+        基于设计 JSON、分组、网表连通图与自检结果结构化推导，不是套空话模板。
+        前端「原理讲解」标签页可查看 / 下载 Markdown，工程包内也落盘一份。
+      </Text>
+      <Text style={{ fontSize: 17, color: '#1E4FA8', fontWeight: 'bold', marginTop: 'auto' }}>纯离线生成，不依赖 LLM</Text>
+    </Box>
+  </Box>
+
+  <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 18, marginTop: 20, padding: '14px 22px', background: '#0E3F8C', borderRadius: 6 }}>
+    <Text style={{ fontSize: 17, color: '#FFC107', fontWeight: 'bold' }}>闭环</Text>
+    <Text style={{ fontSize: 19, color: '#FFFFFF' }}>画板 → 自检 → 讲解 → 学习提交：交付的不只是文件，更是可理解的设计过程</Text>
+  </Box>
+  <Text style={{ position: 'absolute', bottom: 16, left: 60, fontSize: 14, color: '#4A5568' }}>EDA Agent · 山东大学未来技术学院</Text>
+  <Text style={{ position: 'absolute', bottom: 16, right: 60, fontSize: 14, color: '#1E4FA8' }}>10 / 14</Text>
+</Slide>

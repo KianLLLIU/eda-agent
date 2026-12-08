@@ -1,0 +1,47 @@
+<Slide style={{ width: 1280, height: 720, padding: '48px 60px 60px 60px', background: '#FFFFFF', position: 'relative' }}>
+  <Box style={{ position: 'absolute', top: 0, left: 0, width: 1280, height: 8, background: '#1E4FA8' }} />
+  <Text style={{ fontSize: 34, color: '#0E3F8C', fontWeight: 'bold' }}>核心算法四：自检与通电模拟</Text>
+  <Box style={{ width: 1160, height: 1, background: '#D6DCE5', marginTop: 12 }} />
+  <Text style={{ fontSize: 18, color: '#4A5568', marginTop: 14 }}>布线完成后自动跑四层检查，发现问题可修则修，不可修则如实报告</Text>
+
+  <Box style={{ flexDirection: 'row', gap: 16, marginTop: 20, height: 196 }}>
+    {[
+      { n: '1', t: '网表电气自检', d: '引脚跨网短路、悬空元件、单引脚信号网、缺电源/地、IC 未供电' },
+      { n: '2', t: '通电模拟', d: '网表当连通图做 BFS，取最大连通分量，判断电源回路与信号链可达' },
+      { n: '3', t: 'KiCad 实测', d: '调 kicad-cli 跑 sch ERC 与 pcb DRC，把官方违规纳入报告' },
+      { n: '4', t: '自动修正', d: '短路引脚精确移除；缺地补 GND；DRC 错误加大间距重布一次' },
+    ].map((it, i) => (
+      <Box key={i} style={{ flex: 1, background: i === 1 ? '#E8EFF8' : '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: 14, flexDirection: 'column' }}>
+        <Box style={{ width: 34, height: 34, background: '#1E4FA8', borderRadius: 6, justifyContent: 'center', alignItems: 'center' }}>
+          <Text style={{ fontSize: 20, color: '#FFFFFF', fontWeight: 'bold' }}>{it.n}</Text>
+        </Box>
+        <Text style={{ fontSize: 20, color: '#0E3F8C', fontWeight: 'bold', marginTop: 10 }}>{it.t}</Text>
+        <Text style={{ fontSize: 14, color: '#4A5568', marginTop: 6, lineHeight: 1.45 }}>{it.d}</Text>
+      </Box>
+    ))}
+  </Box>
+
+  <Box style={{ flexDirection: 'row', gap: 24, marginTop: 12, height: 218 }}>
+    <Box style={{ flex: 1, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: 22, flexDirection: 'column' }}>
+      <Text style={{ fontSize: 23, color: '#0E3F8C', fontWeight: 'bold' }}>评分公式</Text>
+      <Box style={{ background: '#E8EFF8', borderRadius: 6, padding: 14, marginTop: 14 }}>
+        <Text style={{ fontSize: 19, color: '#0E3F8C', fontWeight: 'bold', textAlign: 'center' }}>100 − 错误×15 − 警告×3 − 通电失败×20</Text>
+      </Box>
+      <Text style={{ fontSize: 15, color: '#4A5568', marginTop: 10, lineHeight: 1.5 }}>
+        关键修正：信号链不能只从连接器 BFS——J1 常未接线会误判，改为最大连通分量；
+        IC 供电检查不猜引脚号，只判断是否有任意引脚接到电源/地网络。
+      </Text>
+    </Box>
+    <Box style={{ width: 430, background: '#0E3F8C', borderRadius: 8, padding: 22, flexDirection: 'column', justifyContent: 'center', alignItems: 'center' }}>
+      <Text style={{ fontSize: 54, color: '#FFC107', fontWeight: 'bold' }}>100</Text>
+      <Text style={{ fontSize: 20, color: '#FFFFFF', fontWeight: 'bold', marginTop: 4 }}>复杂模板自检得分</Text>
+      <Text style={{ fontSize: 17, color: '#B9CCE8', marginTop: 12, textAlign: 'center', lineHeight: 1.5 }}>0 错误 · 0 警告<br />通电模拟 19/19 元件可达</Text>
+    </Box>
+  </Box>
+
+  <Box style={{ marginTop: 10, padding: '12px 20px', background: '#FFF9E6', border: '1px solid #FFC107', borderRadius: 6 }}>
+    <Text style={{ fontSize: 16, color: '#7A5C00', fontWeight: 'bold' }}>边界声明：通电模拟是静态电气推理，不是 SPICE 瞬态仿真；不验证时序、电源完整性与 EMC，上电前仍需万用表确认。</Text>
+  </Box>
+  <Text style={{ position: 'absolute', bottom: 16, left: 60, fontSize: 14, color: '#4A5568' }}>EDA Agent · 山东大学未来技术学院</Text>
+  <Text style={{ position: 'absolute', bottom: 16, right: 60, fontSize: 14, color: '#1E4FA8' }}>09 / 14</Text>
+</Slide>

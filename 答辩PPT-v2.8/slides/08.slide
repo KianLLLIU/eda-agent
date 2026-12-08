@@ -1,0 +1,44 @@
+<Slide style={{ width: 1280, height: 720, padding: '48px 60px 60px 60px', background: '#FFFFFF', position: 'relative' }}>
+  <Box style={{ position: 'absolute', top: 0, left: 0, width: 1280, height: 8, background: '#1E4FA8' }} />
+  <Text style={{ fontSize: 34, color: '#0E3F8C', fontWeight: 'bold' }}>核心算法三：智能布局与自动布线</Text>
+  <Box style={{ width: 1160, height: 1, background: '#D6DCE5', marginTop: 12 }} />
+  <Text style={{ fontSize: 18, color: '#4A5568', marginTop: 14 }}>Agent 负责摆件，Freerouting 负责连线——职责分离，各司其职</Text>
+
+  <Box style={{ flexDirection: 'row', gap: 24, marginTop: 26, height: 420 }}>
+    <Box style={{ flex: 1, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: 24, flexDirection: 'column' }}>
+      <Text style={{ fontSize: 25, color: '#0E3F8C', fontWeight: 'bold' }}>① 模拟退火布局</Text>
+      <Text style={{ fontSize: 17, color: '#4A5568', marginTop: 14, lineHeight: 1.65 }}>
+        网表亲和度图：共网元件连边，电源/地网络降权至 0.25，避免所有元件被 VCC 拉在一起。
+      </Text>
+      <Box style={{ background: '#E8EFF8', borderRadius: 6, padding: 12, marginTop: 14 }}>
+        <Text style={{ fontSize: 16, color: '#0E3F8C', fontWeight: 'bold' }}>代价函数</Text>
+        <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 6, lineHeight: 1.6 }}>HPWL（半周长线长）<br />+ 12×重叠面积 + 0.35×组质心偏离 + 8×越界惩罚</Text>
+      </Box>
+      <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 14, lineHeight: 1.6 }}>
+        2200 次迭代，seed=42 可复现。退火后沿最小分离轴推开重叠元件，封装间留 0.6mm 布线通道。
+      </Text>
+      <Text style={{ fontSize: 17, color: '#1E4FA8', fontWeight: 'bold', marginTop: 'auto' }}>变宽列：每列宽度取本列最宽元件</Text>
+    </Box>
+    <Box style={{ flex: 1, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: 24, flexDirection: 'column' }}>
+      <Text style={{ fontSize: 25, color: '#0E3F8C', fontWeight: 'bold' }}>② Freerouting 自动布线</Text>
+      <Text style={{ fontSize: 17, color: '#4A5568', marginTop: 14, lineHeight: 1.65 }}>
+        KiCad PCB → Specctra DSN → Freerouting v2.5（jar + Java 25）→ SES → 合并回 PCB，生成真实铜箔走线。
+      </Text>
+      <Box style={{ background: '#E8EFF8', borderRadius: 6, padding: 12, marginTop: 14 }}>
+        <Text style={{ fontSize: 16, color: '#0E3F8C', fontWeight: 'bold' }}>三个关键坑</Text>
+        <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 6, lineHeight: 1.6 }}>DSN 1 unit = 1µm，SES 1 unit = 0.1µm<br />旋转烘焙进 pin 坐标，place rot=0<br />无网络焊盘给独立网络防短路</Text>
+      </Box>
+      <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 14, lineHeight: 1.6 }}>
+        原生 CLI 有 GraalVM 崩溃 bug，改 jar；中文路径读不了，在纯 ASCII 临时目录跑；超时杀进程树。
+      </Text>
+      <Text style={{ fontSize: 17, color: '#1E4FA8', fontWeight: 'bold', marginTop: 'auto' }}>失败降级：保留带飞线的原始 PCB</Text>
+    </Box>
+  </Box>
+
+  <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 18, marginTop: 22, padding: '14px 22px', background: '#0E3F8C', borderRadius: 6 }}>
+    <Text style={{ fontSize: 17, color: '#FFC107', fontWeight: 'bold' }}>实测</Text>
+    <Text style={{ fontSize: 19, color: '#FFFFFF' }}>CD4017 复杂板：61 焊盘 / 24 网络 / 187 段布线，KiCad DRC 0 错误</Text>
+  </Box>
+  <Text style={{ position: 'absolute', bottom: 16, left: 60, fontSize: 14, color: '#4A5568' }}>EDA Agent · 山东大学未来技术学院</Text>
+  <Text style={{ position: 'absolute', bottom: 16, right: 60, fontSize: 14, color: '#1E4FA8' }}>08 / 14</Text>
+</Slide>

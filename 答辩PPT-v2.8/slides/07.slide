@@ -1,0 +1,45 @@
+<Slide style={{ width: 1280, height: 720, padding: '48px 60px 60px 60px', background: '#FFFFFF', position: 'relative' }}>
+  <Box style={{ position: 'absolute', top: 0, left: 0, width: 1280, height: 8, background: '#1E4FA8' }} />
+  <Text style={{ fontSize: 34, color: '#0E3F8C', fontWeight: 'bold' }}>核心算法二：口语推断与跨轮理解</Text>
+  <Box style={{ width: 1160, height: 1, background: '#D6DCE5', marginTop: 12 }} />
+  <Text style={{ fontSize: 18, color: '#4A5568', marginTop: 14 }}>用户说生活话，助手听出电路需求：从「晚上起夜怕黑」到「人体感应夜灯」</Text>
+
+  <Box style={{ flexDirection: 'row', gap: 24, marginTop: 22, height: 300 }}>
+    <Box style={{ width: 300, background: '#0E3F8C', borderRadius: 8, padding: 24, flexDirection: 'column', justifyContent: 'center', alignItems: 'center' }}>
+      <Text style={{ fontSize: 110, color: '#FFFFFF', fontWeight: 'bold', lineHeight: 1 }}>12</Text>
+      <Text style={{ fontSize: 24, color: '#FFC107', fontWeight: 'bold', marginTop: 8 }}>生活场景规则</Text>
+      <Text style={{ fontSize: 16, color: '#B9CCE8', marginTop: 16, textAlign: 'center', lineHeight: 1.6 }}>纯规则离线可用<br />每条给出推断理由</Text>
+    </Box>
+    <Box style={{ flex: 1, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: 24, flexDirection: 'column' }}>
+      <Text style={{ fontSize: 24, color: '#0E3F8C', fontWeight: 'bold' }}>口语 → 专业需求的翻译</Text>
+      <Text style={{ fontSize: 17, color: '#4A5568', marginTop: 12, lineHeight: 1.6 }}>
+        <span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>输入</span>　「晚上起夜怕黑」<br />
+        <span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>推断</span>　人体感应夜灯 = 人体感应传感器 + LED + 限流电阻，5V 供电<br />
+        <span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>依据</span>　夜里需要自动亮起的照明 → 感应 + LED 的自动夜灯<br />
+        <span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>扩写</span>　生成专业需求描述喂给 LLM，保留个性化要求
+      </Text>
+      <Box style={{ marginTop: 'auto', background: '#E8EFF8', borderRadius: 6, padding: 10 }}>
+        <Text style={{ fontSize: 15, color: '#0E3F8C', fontWeight: 'bold' }}>场景规则命中本身即触发生成，无需「想要/做个」字样</Text>
+      </Box>
+    </Box>
+  </Box>
+
+  <Box style={{ flexDirection: 'row', gap: 24, marginTop: 20, height: 180 }}>
+    <Box style={{ flex: 1, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: 20, flexDirection: 'column' }}>
+      <Text style={{ fontSize: 22, color: '#0E3F8C', fontWeight: 'bold' }}>跨轮需求档案：7 槽位</Text>
+      <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 10, lineHeight: 1.6 }}>
+        功能 / 器件 / 接口 / 参数 / 电压 / 供电 / 约束。逐轮吸收 NLU 结果，实时显示完整度。
+        评分：功能 30 + 器件 30 + 电压 20 + 参数接口 20 = 100；信号数 ≥2 判定可出图。
+      </Text>
+    </Box>
+    <Box style={{ flex: 1, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: 20, flexDirection: 'column' }}>
+      <Text style={{ fontSize: 22, color: '#0E3F8C', fontWeight: 'bold' }}>隐含意图五级判断</Text>
+      <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 10, lineHeight: 1.6 }}>
+        明确指令 → 确认词+信号 → 闲聊排除 → 口语推断 → 多硬件信号。
+        说「画吧」或连续给出 DHT11、3.3V 即可自动出图；新场景自动开新会话，不覆盖旧板。
+      </Text>
+    </Box>
+  </Box>
+  <Text style={{ position: 'absolute', bottom: 16, left: 60, fontSize: 14, color: '#4A5568' }}>EDA Agent · 山东大学未来技术学院</Text>
+  <Text style={{ position: 'absolute', bottom: 16, right: 60, fontSize: 14, color: '#1E4FA8' }}>07 / 14</Text>
+</Slide>

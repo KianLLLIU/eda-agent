@@ -1,0 +1,52 @@
+<Slide style={{ width: 1280, height: 720, padding: '48px 60px 60px 60px', background: '#FFFFFF', position: 'relative' }}>
+  <Box style={{ position: 'absolute', top: 0, left: 0, width: 1280, height: 8, background: '#1E4FA8' }} />
+  <Text style={{ fontSize: 34, color: '#0E3F8C', fontWeight: 'bold' }}>解决方案与技术路线</Text>
+  <Box style={{ width: 1160, height: 1, background: '#D6DCE5', marginTop: 12 }} />
+  <Text style={{ fontSize: 18, color: '#4A5568', marginTop: 14 }}>一句话需求 → 结构化设计 JSON → KiCad 工程 → 布线 → 自检 → 学习文档</Text>
+
+  <Box style={{ flexDirection: 'row', alignItems: 'stretch', gap: 0, marginTop: 28, height: 142 }}>
+    {[
+      { n: '①', t: '需求理解', d: 'NLU + 口语推断' },
+      { n: '②', t: '设计生成', d: 'LLM / 模板 · JSON' },
+      { n: '③', t: '工程输出', d: 'KiCad 三件套' },
+      { n: '④', t: '自动布线', d: 'Freerouting' },
+      { n: '⑤', t: '验证闭环', d: '自检 + 通电模拟' },
+    ].map((it, i) => (
+      <Box key={i} style={{ flex: 1, flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: i === 0 || i === 4 ? '#E8EFF8' : '#F7F9FC', border: '1px solid #D6DCE5', padding: 12 }}>
+        <Text style={{ fontSize: 30, color: '#1E4FA8', fontWeight: 'bold' }}>{it.n}</Text>
+        <Text style={{ fontSize: 21, color: '#0E3F8C', fontWeight: 'bold', marginTop: 6 }}>{it.t}</Text>
+        <Text style={{ fontSize: 15, color: '#4A5568', marginTop: 8, textAlign: 'center' }}>{it.d}</Text>
+      </Box>
+    ))}
+  </Box>
+
+  <Box style={{ flexDirection: 'row', gap: 24, marginTop: 24, height: 272 }}>
+    <Box style={{ flex: 1, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: 24, flexDirection: 'column' }}>
+      <Text style={{ fontSize: 26, color: '#0E3F8C', fontWeight: 'bold' }}>关键决策：自研 KiCad 生成器</Text>
+      <Text style={{ fontSize: 19, color: '#4A5568', marginTop: 14, lineHeight: 1.65 }}>
+        调研 skidl / PCBGPT / Circuitron 后，选择自己实现 JSON → .kicad_sch / .kicad_pcb 的转换。
+        既吃透 s-expression 文件格式便于答辩解释，也符合学术诚信——关键设计决策能口头讲清，不直接复用第三方代码。
+      </Text>
+      <Text style={{ fontSize: 16, color: '#1E4FA8', fontWeight: 'bold', marginTop: 'auto' }}>23 块内置模板 · 15 种新增器件符号</Text>
+    </Box>
+    <Box style={{ flex: 1, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: 24, flexDirection: 'column' }}>
+      <Text style={{ fontSize: 26, color: '#0E3F8C', fontWeight: 'bold' }}>三级能力降级</Text>
+      <Text style={{ fontSize: 19, color: '#4A5568', marginTop: 14, lineHeight: 1.65 }}>
+        自定义 LLM Key → 免费在线 LLM → 离线模板。任一层不可用自动退到下一层，
+        保证任何环境都能出图。v2.8 在前面再加 WorkBuddy 积分模型通道，用户无需申请 Key。
+      </Text>
+      <Text style={{ fontSize: 16, color: '#1E4FA8', fontWeight: 'bold', marginTop: 'auto' }}>四级通道：WorkBuddy → 自定义 → 免费 → 模板</Text>
+    </Box>
+  </Box>
+
+  <Box style={{ flexDirection: 'row', gap: 56, marginTop: 18, justifyContent: 'center' }}>
+    {[['4 周', '开发周期'], ['25 次', '代码提交'], ['13 个', '版本标签'], ['23 块', '板子模板']].map(([n, l], i) => (
+      <Box key={i} style={{ flexDirection: 'column', alignItems: 'center' }}>
+        <Text style={{ fontSize: 44, color: '#1E4FA8', fontWeight: 'bold' }}>{n}</Text>
+        <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 4 }}>{l}</Text>
+      </Box>
+    ))}
+  </Box>
+  <Text style={{ position: 'absolute', bottom: 16, left: 60, fontSize: 14, color: '#4A5568' }}>EDA Agent · 山东大学未来技术学院</Text>
+  <Text style={{ position: 'absolute', bottom: 16, right: 60, fontSize: 14, color: '#1E4FA8' }}>04 / 14</Text>
+</Slide>

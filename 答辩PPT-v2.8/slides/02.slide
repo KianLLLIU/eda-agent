@@ -1,0 +1,28 @@
+<Slide style={{ width: 1280, height: 720, padding: 0, background: '#FFFFFF', position: 'relative' }}>
+  <Box style={{ position: 'absolute', top: 0, left: 0, width: 1280, height: 12, background: '#1E4FA8' }} />
+  <Box style={{ position: 'absolute', top: 12, left: 0, width: 340, height: 708, background: '#0E3F8C', padding: 60, flexDirection: 'column', justifyContent: 'center' }}>
+    <Text style={{ fontSize: 96, color: '#FFFFFF', fontWeight: 'bold', lineHeight: 1 }}>目录</Text>
+    <Text style={{ fontSize: 20, color: '#B9CCE8', marginTop: 20, letterSpacing: 2 }}>CONTENTS</Text>
+    <Box style={{ width: 80, height: 3, background: '#FFC107', marginTop: 30 }} />
+    <Text style={{ fontSize: 17, color: '#B9CCE8', marginTop: 28, lineHeight: 1.7 }}>
+      从问题出发<br />以证据收口<br />用工程交付
+    </Text>
+  </Box>
+  <Box style={{ position: 'absolute', top: 96, left: 400, width: 810, flexDirection: 'column', gap: 22 }}>
+    {[
+      { n: '01', t: '背景与目标', d: '电路设计门槛与 Agent 方案' },
+      { n: '02', t: '架构与技术路线', d: '五层架构 · 三级降级 · 自研生成器' },
+      { n: '03', t: '核心算法', d: 'NLU · 口语推断 · 模拟退火 · 通电模拟' },
+      { n: '04', t: '实验验证', d: '复杂板压测与自检数据' },
+      { n: '05', t: '创新与交付', d: '四项创新 · 版本演进 · GitHub 发布' },
+    ].map((it, i) => (
+      <Box key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 24, padding: '18px 22px', background: i === 0 ? '#E8EFF8' : '#F7F9FC', borderRadius: 8, border: '1px solid #E5E7EB' }}>
+        <Text style={{ fontSize: 38, color: '#1E4FA8', fontWeight: 'bold', width: 70 }}>{it.n}</Text>
+        <Box style={{ flexDirection: 'column', flex: 1 }}>
+          <Text style={{ fontSize: 24, color: '#0E3F8C', fontWeight: 'bold' }}>{it.t}</Text>
+          <Text style={{ fontSize: 17, color: '#4A5568', marginTop: 6 }}>{it.d}</Text>
+        </Box>
+      </Box>
+    ))}
+  </Box>
+</Slide>

@@ -1,0 +1,57 @@
+<Slide style={{ width: 1280, height: 720, padding: '48px 60px 60px 60px', background: '#FFFFFF', position: 'relative' }}>
+  <Box style={{ position: 'absolute', top: 0, left: 0, width: 1280, height: 8, background: '#1E4FA8' }} />
+  <Text style={{ fontSize: 34, color: '#0E3F8C', fontWeight: 'bold' }}>版本演进与工程化交付</Text>
+  <Box style={{ width: 1160, height: 1, background: '#D6DCE5', marginTop: 12 }} />
+  <Text style={{ fontSize: 18, color: '#4A5568', marginTop: 14 }}>25 次提交、13 个版本标签，从最小闭环走到可安装的完整产品</Text>
+
+  <Box style={{ flexDirection: 'row', gap: 12, marginTop: 30, height: 200 }}>
+    {[
+      { d: '11-06', t: '最小闭环', x: '符号库 · KiCad 生成 · FastAPI' },
+      { d: '11-10', t: 'v2.0', x: 'NLU 引擎 · 对话工作台 · 桌面应用' },
+      { d: '11-13', t: 'v2.1', x: '23 块板库 · 真实 PCB 封装' },
+      { d: '11-20', t: 'v2.3/v2.4', x: '自动布线 · 自检通电 · 模型配置' },
+      { d: '11-24', t: 'v2.5/v2.6', x: '语音 · 跨轮理解 · 知识蒸馏' },
+      { d: '12-01', t: 'v2.7/v2.8', x: '原理讲解 · 口语推断 · 积分模型' },
+    ].map((it, i) => (
+      <Box key={i} style={{ flex: 1, background: i >= 4 ? '#E8EFF8' : '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: 14, flexDirection: 'column' }}>
+        <Text style={{ fontSize: 17, color: '#1E4FA8', fontWeight: 'bold' }}>{it.d}</Text>
+        <Text style={{ fontSize: 19, color: '#0E3F8C', fontWeight: 'bold', marginTop: 8 }}>{it.t}</Text>
+        <Box style={{ width: 24, height: 2, background: '#3D7BD9', marginTop: 10 }} />
+        <Text style={{ fontSize: 14, color: '#4A5568', marginTop: 10, lineHeight: 1.5 }}>{it.x}</Text>
+      </Box>
+    ))}
+  </Box>
+
+  <Box style={{ flexDirection: 'row', gap: 24, marginTop: 18, height: 282 }}>
+    <Box style={{ flex: 1, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: 24, flexDirection: 'column' }}>
+      <Text style={{ fontSize: 23, color: '#0E3F8C', fontWeight: 'bold' }}>GitHub 交付链路</Text>
+      <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 10, lineHeight: 1.6 }}>
+        本地 commit → push main + v* tag → GitHub Actions「Build Desktop App」自动构建 →
+        生成 Release 与安装包。v2.8.0 的 CI run 46620624949 状态 success。
+        凭据通过 Windows 凭据管理器直读，token 不入库、不打印明文。
+      </Text>
+      <Box style={{ marginTop: 'auto', background: '#E8EFF8', borderRadius: 6, padding: 12 }}>
+        <Text style={{ fontSize: 16, color: '#0E3F8C', fontWeight: 'bold' }}>仓库：github.com/KianLLLIU/eda-agent</Text>
+      </Box>
+    </Box>
+    <Box style={{ flex: 1, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: 24, flexDirection: 'column' }}>
+      <Text style={{ fontSize: 23, color: '#0E3F8C', fontWeight: 'bold' }}>发布产物</Text>
+      <Box style={{ flexDirection: 'row', gap: 16, marginTop: 16 }}>
+        <Box style={{ flex: 1, background: '#0E3F8C', borderRadius: 6, padding: 14, alignItems: 'center' }}>
+          <Text style={{ fontSize: 30, color: '#FFC107', fontWeight: 'bold' }}>113.6</Text>
+          <Text style={{ fontSize: 15, color: '#FFFFFF' }}>安装包 MB</Text>
+        </Box>
+        <Box style={{ flex: 1, background: '#E8EFF8', borderRadius: 6, padding: 14, alignItems: 'center' }}>
+          <Text style={{ fontSize: 30, color: '#1E4FA8', fontWeight: 'bold' }}>22.7</Text>
+          <Text style={{ fontSize: 15, color: '#0E3F8C' }}>便携版 MB</Text>
+        </Box>
+      </Box>
+      <Text style={{ fontSize: 15, color: '#4A5568', marginTop: 12, lineHeight: 1.55 }}>
+        安装包内置 Java 25 与 Freerouting，开箱即用；便携版需本机已有 Java 才能自动布线。
+        两份产物均落到桌面 E:\，通过大小精确匹配与 MZ 文件头校验。
+      </Text>
+    </Box>
+  </Box>
+  <Text style={{ position: 'absolute', bottom: 16, left: 60, fontSize: 14, color: '#4A5568' }}>EDA Agent · 山东大学未来技术学院</Text>
+  <Text style={{ position: 'absolute', bottom: 16, right: 60, fontSize: 14, color: '#1E4FA8' }}>12 / 14</Text>
+</Slide>

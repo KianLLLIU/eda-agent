@@ -1,0 +1,30 @@
+<Slide style={{ width: 1280, height: 720, padding: '48px 60px 60px 60px', background: '#FFFFFF', position: 'relative' }}>
+  <Box style={{ position: 'absolute', top: 0, left: 0, width: 1280, height: 8, background: '#1E4FA8' }} />
+  <Text style={{ fontSize: 34, color: '#0E3F8C', fontWeight: 'bold' }}>研究背景与问题</Text>
+  <Box style={{ width: 1160, height: 1, background: '#D6DCE5', marginTop: 12 }} />
+  <Text style={{ fontSize: 18, color: '#4A5568', marginTop: 14 }}>电路设计 trio 门槛：专业术语、器件选型、工程验证，每一步都依赖经验积累</Text>
+
+  <Box style={{ flexDirection: 'row', gap: 24, marginTop: 26, height: 400 }}>
+    {[
+      { n: '01', t: '门槛高', d: '需要记住大量专业术语、器件型号与参数含义。普通人说「晚上起夜怕黑」，却讲不出「人体感应 + LED + 限流电阻」这组电路语言。', tag: '知识壁垒' },
+      { n: '02', t: '流程长', d: '从需求分析、BOM 选型、网表连接到原理图与 PCB 布线，工具链分散、操作步骤多，一次设计往往要切换多个软件。', tag: '工程复杂' },
+      { n: '03', t: '验证难', d: '短路、悬空引脚、电源回路缺失等错误靠肉眼检查容易漏掉，等到实物上电才发现问题，返工成本高。', tag: '可靠性风险' },
+    ].map((it, i) => (
+      <Box key={i} style={{ flex: 1, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: 24, flexDirection: 'column' }}>
+        <Text style={{ fontSize: 44, color: '#1E4FA8', fontWeight: 'bold' }}>{it.n}</Text>
+        <Text style={{ fontSize: 26, color: '#0E3F8C', fontWeight: 'bold', marginTop: 8 }}>{it.t}</Text>
+        <Text style={{ fontSize: 19, color: '#4A5568', marginTop: 18, lineHeight: 1.65 }}>{it.d}</Text>
+        <Box style={{ height: 34, background: '#E8EFF8', borderRadius: 17, marginTop: 'auto', justifyContent: 'center', alignItems: 'center' }}>
+          <Text style={{ fontSize: 15, color: '#0E3F8C', fontWeight: 'bold' }}>{it.tag}</Text>
+        </Box>
+      </Box>
+    ))}
+  </Box>
+
+  <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 20, marginTop: 24, padding: '16px 24px', background: '#0E3F8C', borderRadius: 6 }}>
+    <Text style={{ fontSize: 18, color: '#FFC107', fontWeight: 'bold' }}>问题定义</Text>
+    <Text style={{ fontSize: 20, color: '#FFFFFF', fontWeight: 'bold' }}>能否让 AI Agent 把一句日常语言，直接变成一块经过验证的可制造电路板？</Text>
+  </Box>
+  <Text style={{ position: 'absolute', bottom: 16, left: 60, fontSize: 14, color: '#4A5568' }}>EDA Agent · 山东大学未来技术学院</Text>
+  <Text style={{ position: 'absolute', bottom: 16, right: 60, fontSize: 14, color: '#1E4FA8' }}>03 / 14</Text>
+</Slide>

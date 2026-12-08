@@ -1,0 +1,47 @@
+<Slide style={{ width: 1280, height: 720, padding: '48px 60px 60px 60px', background: '#FFFFFF', position: 'relative' }}>
+  <Box style={{ position: 'absolute', top: 0, left: 0, width: 1280, height: 8, background: '#1E4FA8' }} />
+  <Text style={{ fontSize: 34, color: '#0E3F8C', fontWeight: 'bold' }}>创新点与已知局限</Text>
+  <Box style={{ width: 1160, height: 1, background: '#D6DCE5', marginTop: 12 }} />
+  <Text style={{ fontSize: 18, color: '#4A5568', marginTop: 14 }}>四项创新构成系统特色，五项局限明确边界——如实报告，不掩盖问题</Text>
+
+  <Box style={{ flexDirection: 'row', gap: 20, marginTop: 20, height: 372 }}>
+    <Box style={{ flex: 1, flexDirection: 'column', gap: 10 }}>
+      <Text style={{ fontSize: 22, color: '#0E3F8C', fontWeight: 'bold' }}>创新点</Text>
+      {[
+        { n: '01', t: '口语需求推断', d: '12 条生活场景规则，把生活话翻译成专业电路需求' },
+        { n: '02', t: '静态通电模拟', d: '网表连通图 BFS 判断电源回路与信号链可达，出图即评分' },
+        { n: '03', t: '知识蒸馏问答', d: '32 条电子技术知识与绘图隔离，助手既会画也会讲' },
+        { n: '04', t: '原理讲解自动生成', d: '器件到知识 ID 精确映射，六步画图法 + 复盘，可提交学习文档' },
+      ].map((it, i) => (
+        <Box key={i} style={{ flex: 1, flexDirection: 'row', gap: 14, background: '#E8EFF8', borderRadius: 8, padding: '10px 18px', alignItems: 'center' }}>
+          <Text style={{ fontSize: 26, color: '#1E4FA8', fontWeight: 'bold' }}>{it.n}</Text>
+          <Box style={{ flexDirection: 'column', flex: 1 }}>
+            <Text style={{ fontSize: 19, color: '#0E3F8C', fontWeight: 'bold' }}>{it.t}</Text>
+            <Text style={{ fontSize: 14, color: '#4A5568', marginTop: 4, lineHeight: 1.4 }}>{it.d}</Text>
+          </Box>
+        </Box>
+      ))}
+    </Box>
+    <Box style={{ flex: 1, flexDirection: 'column', gap: 10 }}>
+      <Text style={{ fontSize: 22, color: '#0E3F8C', fontWeight: 'bold' }}>已知局限</Text>
+      {[
+        '通电模拟是静态推理，非 SPICE 瞬态仿真；不测时序与 EMC',
+        'Freerouting 对密集多层板布通率有限（官方基准约 75%）',
+        'KiCad IPC 需用户手动开启 API Server 并重启',
+        '便携版 22.7MB 需本机有 Java 才能自动布线',
+        '自动修正仅覆盖引脚短路与 DRC 间距，拓扑错误如实报告',
+      ].map((d, i) => (
+        <Box key={i} style={{ flex: 1, flexDirection: 'row', gap: 12, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: '12px 18px', alignItems: 'center' }}>
+          <Text style={{ fontSize: 20, color: '#D9534F', fontWeight: 'bold' }}>{i + 1}</Text>
+          <Text style={{ fontSize: 16, color: '#4A5568', flex: 1 }}>{d}</Text>
+        </Box>
+      ))}
+    </Box>
+  </Box>
+
+  <Box style={{ marginTop: 14, padding: '14px 20px', background: '#0E3F8C', borderRadius: 6 }}>
+    <Text style={{ fontSize: 17, color: '#FFFFFF', fontWeight: 'bold' }}>后续方向：接入 ngspice 做真实仿真 · IPC 直连 KiCad 省去 DSN/SES 往返 · 扩充口语场景规则</Text>
+  </Box>
+  <Text style={{ position: 'absolute', bottom: 16, left: 60, fontSize: 14, color: '#4A5568' }}>EDA Agent · 山东大学未来技术学院</Text>
+  <Text style={{ position: 'absolute', bottom: 16, right: 60, fontSize: 14, color: '#1E4FA8' }}>13 / 14</Text>
+</Slide>

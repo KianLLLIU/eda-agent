@@ -1,0 +1,50 @@
+<Slide style={{ width: 1280, height: 720, padding: '48px 60px 60px 60px', background: '#FFFFFF', position: 'relative' }}>
+  <Box style={{ position: 'absolute', top: 0, left: 0, width: 1280, height: 8, background: '#1E4FA8' }} />
+  <Text style={{ fontSize: 34, color: '#0E3F8C', fontWeight: 'bold' }}>实验验证：复杂板压测</Text>
+  <Box style={{ width: 1160, height: 1, background: '#D6DCE5', marginTop: 12 }} />
+  <Text style={{ fontSize: 18, color: '#4A5568', marginTop: 14 }}>用 19 元件复杂板跑通全链路，并对不合格设计如实报告</Text>
+
+  <Box style={{ flexDirection: 'row', gap: 16, marginTop: 24, height: 120 }}>
+    {[
+      { n: '28.9 s', l: '端到端耗时' },
+      { n: '100 分', l: '自检得分' },
+      { n: '19/19', l: '通电可达' },
+      { n: '187 段', l: '自动布线' },
+    ].map((it, i) => (
+      <Box key={i} style={{ flex: 1, background: i === 1 ? '#0E3F8C' : '#F7F9FC', border: i === 1 ? 'none' : '1px solid #D6DCE5', borderRadius: 8, justifyContent: 'center', alignItems: 'center' }}>
+        <Text style={{ fontSize: 38, color: i === 1 ? '#FFC107' : '#1E4FA8', fontWeight: 'bold' }}>{it.n}</Text>
+        <Text style={{ fontSize: 16, color: i === 1 ? '#B9CCE8' : '#4A5568', marginTop: 4 }}>{it.l}</Text>
+      </Box>
+    ))}
+  </Box>
+
+  <Box style={{ flexDirection: 'row', gap: 20, marginTop: 20, height: 330 }}>
+    <Box style={{ flex: 1, background: '#E8EFF8', border: '1px solid #3D7BD9', borderRadius: 8, padding: 22, flexDirection: 'column' }}>
+      <Text style={{ fontSize: 22, color: '#0E3F8C', fontWeight: 'bold' }}>T1 · CD4017 六路流水灯（内置模板）</Text>
+      <Text style={{ fontSize: 17, color: '#4A5568', marginTop: 12, lineHeight: 1.7 }}>
+        19 元件 / 18 网络 / 4 模块。自检 ok=true，0 错误 0 警告 0 项修正。
+        电源轨 VCC 5 pin、GND 13 pin，回路闭合，信号链全可达。
+        KiCad ERC 0 错误 0 警告，DRC 0 错误 44 警告（无害）。
+        Freerouting：61 焊盘 / 24 网络 / 187 段布线。
+      </Text>
+      <Box style={{ marginTop: 'auto', background: '#0E3F8C', borderRadius: 6, padding: 10, alignItems: 'center' }}>
+        <Text style={{ fontSize: 17, color: '#FFFFFF', fontWeight: 'bold' }}>通过 · 可作为交付基线</Text>
+      </Box>
+    </Box>
+    <Box style={{ flex: 1, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 8, padding: 22, flexDirection: 'column' }}>
+      <Text style={{ fontSize: 22, color: '#0E3F8C', fontWeight: 'bold' }}>T2 · 环境监测节点（复杂自然语言）</Text>
+      <Text style={{ fontSize: 17, color: '#4A5568', marginTop: 12, lineHeight: 1.7 }}>
+        21 元件 / 18 网络 / 6 模块，走通 LLM 路径（自纠 1 轮），未降级到简单模板。
+        自检 23 分、0 错误 19 警告，通电 12/21 可达。如实列出 7 个悬空元件
+        与 6 个单引脚信号网络——系统正确识别并量化缺陷，没有假装通过。
+      </Text>
+      <Box style={{ marginTop: 'auto', background: '#FFF9E6', border: '1px solid #FFC107', borderRadius: 6, padding: 10, alignItems: 'center' }}>
+        <Text style={{ fontSize: 17, color: '#7A5C00', fontWeight: 'bold' }}>未通过 · 驱动后续自纠与补全改进</Text>
+      </Box>
+    </Box>
+  </Box>
+
+  <Text style={{ position: 'absolute', bottom: 40, left: 60, fontSize: 16, color: '#1E4FA8', fontWeight: 'bold' }}>结论：复杂板处理链路已打通；自检机制可信，对不合格设计给出低分与明确问题清单。</Text>
+  <Text style={{ position: 'absolute', bottom: 16, left: 60, fontSize: 14, color: '#4A5568' }}>EDA Agent · 山东大学未来技术学院</Text>
+  <Text style={{ position: 'absolute', bottom: 16, right: 60, fontSize: 14, color: '#1E4FA8' }}>11 / 14</Text>
+</Slide>
