@@ -529,6 +529,17 @@ def assemble_result(design: dict, requirement: str, mode: str,
     with open(os.path.join(out_dir, "原理讲解与画图思路.md"), "w", encoding="utf-8") as f:
         f.write(explain_md)
 
+    # v3.9.2：布线后的真实铜层走线图（工程图样式），入工程包 + 返回前端
+    pcb_svg = ""
+    try:
+        from .kicad_gen.pcb_render import render_pcb_svg
+        pcb_svg = render_pcb_svg(_read(files["pcb"]), title=design.get("title"))
+        with open(os.path.join(out_dir, "PCB布线图.svg"), "w", encoding="utf-8") as f:
+            f.write(pcb_svg)
+        files["pcb_render"] = os.path.join(out_dir, "PCB布线图.svg")
+    except Exception as e:  # noqa: BLE001
+        pcb_svg = ""  # 渲染失败不阻塞主流程，工程包里仍有 .kicad_pcb 可打开
+
     zip_path = package_project(out_dir, project_name)  # 布线+自检+评分后再打包
 
     return {
@@ -538,6 +549,7 @@ def assemble_result(design: dict, requirement: str, mode: str,
         "project_name": project_name,
         "style": style,
         "svg": build_svg(design, style),
+        "pcb_svg": pcb_svg,
         "bom_md": _read(files["bom_md"]),
         "netlist_md": _read(files["netlist_md"]),
         "report_md": report_md,

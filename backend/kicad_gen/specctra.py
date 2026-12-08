@@ -86,6 +86,7 @@ def _parse_pcb(pcb_text):
         rot = float(av[2]) if len(av) > 2 else 0.0
         ref = val = ""
         pads = []
+        pad_seq = 0
         for prop in _find_nodes(fp, "property"):
             pv = _vals(prop)
             if pv and pv[0] == "Reference" and len(pv) > 1:
@@ -94,7 +95,15 @@ def _parse_pcb(pcb_text):
                 val = pv[1]
         for pad in _find_nodes(fp, "pad"):
             pv = _vals(pad)
-            pin = pv[0] if pv else "?"
+            pad_seq += 1
+            pin = pv[0] if pv else ""
+            try:
+                pin = str(int(str(pin).strip()))
+            except (TypeError, ValueError):
+                # v3.9.2：DSN 规范要求 pin number 是整数。安装孔等
+                # 非数字/空编号的 pad 用序号代替，否则 Freerouting
+                # 解析 DSN 失败（number expected），整个板子布不了线。
+                pin = str(pad_seq)
             pat = _first(pad, "at")
             psize = _first(pad, "size")
             pnet = _first(pad, "net")
