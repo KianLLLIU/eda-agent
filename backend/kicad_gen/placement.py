@@ -97,6 +97,70 @@ def order_groups(group_order, members, aff):
     return result
 
 
+# ---------------------------------------------------------------- 信号流语义排序
+# v3.9.1：真实工程原理图按「接口/电源 → 传感采集 → 信号处理 → 驱动 → 声光指示」
+# 的信号流向组织模块，而不是按连接数贪心。组名关键词优先，成员符号投票兜底；
+# 全部无法识别时退回旧的亲和度排序（不改变无语义设计的既有行为）。
+ROLE_RULES = [
+    # (角色序, 组名关键词, 成员符号/值关键词)
+    (0, ("接口", "电源", "供电", "输入", "端子", "connect", "power", "input"),
+        ("conn_", "header", "terminal", "usb", "barrel", "电源座")),
+    (1, ("采集", "传感", "检测", "取样", "感应", "sensor"),
+        ("sensor", "mq-", "dht", "ds18", "hcsr", "ldr", "光敏", "红外", "超声")),
+    (2, ("比较", "处理", "放大", "控制", "主控", "逻辑", "运放", "基准", "最小系统"),
+        ("comparator", "opamp", "mcu", "atmega", "stm32", "ne555", "cd4017",
+         "lm393", "lm358", "timer", "logic", "晶振", "crystal")),
+    (3, ("驱动", "开关", "功放", "电机"),
+        ("q_npn", "q_pnp", "mosfet", "relay", "uln", "l9110", "drv", "a4988",
+         "三极管", "s8050", "s9013")),
+    (4, ("报警", "指示", "显示", "声光", "灯", "输出", "人机"),
+        ("led", "buzzer", "speaker", "oled", "lcd", "数码管", "蜂鸣")),
+]
+
+
+def _group_role(gname, refs, comp_by_ref):
+    """组 → 信号流角色序号（0 接口/电源 … 4 指示，5 未识别）。"""
+    name = str(gname or "").lower()
+    for role, name_kw, _sym_kw in ROLE_RULES:
+        if any(k in name for k in name_kw):
+            return role
+    votes = {}
+    for r in refs:
+        c = comp_by_ref.get(r) or {}
+        sym = ("%s:%s" % (c.get("lib", ""), c.get("symbol", ""))).lower()
+        val = str(c.get("value", "")).lower()
+        for role, _name_kw, sym_kw in ROLE_RULES:
+            if any(k in sym for k in sym_kw) or any(k in val for k in sym_kw):
+                votes[role] = votes.get(role, 0) + 1
+                break
+    return max(votes, key=lambda k: (votes[k], -k)) if votes else 5
+
+
+def signal_flow_group_order(group_order, members, comp_by_ref, aff):
+    """按信号流方向排列模块：接口/电源 → 传感 → 处理 → 驱动 → 指示。
+
+    同角色内仍按跨组亲和度贪心（连得紧的相邻）；全部组都无法识别语义时
+    退回 order_groups 的纯亲和度排序，保持无语义设计的既有行为。
+    """
+    if len(group_order) <= 1:
+        return list(group_order)
+    roles = {g: _group_role(g, members.get(g, []), comp_by_ref) for g in group_order}
+    if all(r == 5 for r in roles.values()):
+        return order_groups(group_order, members, aff)
+    by_role = {}
+    for g in group_order:
+        by_role.setdefault(roles[g], []).append(g)
+    result = []
+    for role in sorted(by_role):
+        subset = by_role[role]
+        if len(subset) == 1:
+            result.extend(subset)
+        else:
+            sub_members = {g: members[g] for g in subset}
+            result.extend(order_groups(subset, sub_members, aff))
+    return result
+
+
 # ---------------------------------------------------------------- 原理图布局
 
 def layout_schematic(design, cells, max_cols=4, x_origin=22.0, y_origin=40.0,
@@ -129,7 +193,9 @@ def layout_schematic(design, cells, max_cols=4, x_origin=22.0, y_origin=40.0,
         members["其他"] = rest
     if not group_order and comp_by_ref:
         group_order, members = ["电路"], {"电路": list(comp_by_ref)}
-    group_order = order_groups(group_order, members, aff)
+    # v3.9.1：模块按信号流方向排（接口/电源 → 传感 → 处理 → 驱动 → 指示），
+    # 无语义组名时退回亲和度排序
+    group_order = signal_flow_group_order(group_order, members, comp_by_ref, aff)
 
     # 每组内按亲和度排序 → 切成变宽列网格
     positions, group_boxes = {}, {}
@@ -212,19 +278,60 @@ def layout_pcb(design, items, seed=42, iterations=2200, target_w=None, target_h=
     nets = design.get("nets", []) or []
     aff = affinity_graph(design)
 
-    # 初始布局：按亲和度排成一行多列（提供不错的起点）
-    order = order_refs(refs, aff)
-    cols = max(1, int(math.ceil(math.sqrt(len(order)))))
-    pitch = max(max(by_ref[r]["w"], by_ref[r]["h"]) + 2.5 for r in refs)
+    # ---- v3.9.1 分区式初始布局：按信号流角色把模块排成从左到右的条带 ----
+    # 真实工程的板子是有方向性的：接口/端子靠一侧，传感器靠近采样口，
+    # 处理级居中，输出/指示在另一侧。旧初始布局（亲和度一行多列）没有
+    # 方向性，退火又没有锚定，结果就是元件位置随机、飞线乱。
+    comp_by_ref = {c.get("ref"): c for c in design.get("components", []) or []}
+    member_map = {}
+    for g in design.get("groups", []) or []:
+        name = g.get("name") or "模块"
+        refs_g = [r for r in (g.get("refs") or []) if r in by_ref]
+        if refs_g:
+            member_map.setdefault(name, [])
+            for r in refs_g:
+                if r not in member_map[name]:
+                    member_map[name].append(r)
+    rest = [r for r in refs if r not in {x for rs in member_map.values() for x in rs}]
+    if rest:
+        member_map["其他"] = rest
+    group_seq = signal_flow_group_order(
+        list(member_map.keys()), member_map, comp_by_ref, aff)
+
+    STRIP_GAP = 5.0       # 条带间通道（布线 + 视觉留白）
     pos = {}
-    for i, r in enumerate(order):
-        pos[r] = (_snap(pitch * (i % cols), GRID_PCB),
-                  _snap(pitch * (i // cols), GRID_PCB))
+    x_cursor = 0.0
+    strip_centers = {}
+    for gname in group_seq:
+        refs_g = [r for r in member_map[gname] if r in by_ref]
+        if not refs_g:
+            continue
+        cols_g = max(1, int(math.ceil(math.sqrt(len(refs_g)))))
+        pitch_g = max(max(by_ref[r]["w"], by_ref[r]["h"]) + 2.0 for r in refs_g)
+        rows_g = int(math.ceil(len(refs_g) / cols_g))
+        strip_x0 = x_cursor
+        for i, r in enumerate(order_refs(refs_g, aff)):
+            # 行相对条带垂直中心对称展开，各条带高度不齐时组质心仍在 y≈0，
+            # 全板不会出现「一角堆满、对角全空」的失衡布局
+            ly = (i // cols_g - (rows_g - 1) / 2.0) * pitch_g
+            pos[r] = (_snap(strip_x0 + pitch_g * (i % cols_g), GRID_PCB),
+                      _snap(ly, GRID_PCB))
+        strip_w = cols_g * pitch_g
+        strip_centers[gname] = (strip_x0 + strip_w / 2.0, 0.0)
+        x_cursor += strip_w + STRIP_GAP
+    # 未被分组覆盖的元件（防御：member_map 已含"其他"，理论上不会到这里）
+    for r in refs:
+        if r not in pos:
+            pos[r] = (_snap(x_cursor, GRID_PCB), 0.0)
+
     # 中心化：后续越界惩罚以原点为中心，才好套用 target_w / target_h
     mx = sum(x for x, _ in pos.values()) / len(pos)
     my = sum(y for _, y in pos.values()) / len(pos)
     pos = {r: (_snap(x - mx, GRID_PCB), _snap(y - my, GRID_PCB))
            for r, (x, y) in pos.items()}
+    anchors = {g: (strip_centers[g][0] - mx, strip_centers[g][1] - my)
+               for g in group_seq if g in strip_centers}
+    anchor_members = {g: [r for r in member_map[g] if r in pos] for g in anchors}
 
     def boxes(p):
         return {r: (p[r][0] - by_ref[r]["w"] / 2, p[r][1] - by_ref[r]["h"] / 2,
@@ -248,6 +355,16 @@ def layout_pcb(design, items, seed=42, iterations=2200, target_w=None, target_h=
                 gx = sum(p[r][0] for r in gr) / len(gr)
                 gy = sum(p[r][1] for r in gr) / len(gr)
                 c += 0.35 * sum(abs(p[r][0] - gx) + abs(p[r][1] - gy) for r in gr)
+        # v3.9.1 组锚定：把每个模块的质心拉向信号流条带的初始位置，
+        # 防止 HPWL 把整个组拉到别的分区、破坏「接口靠边 → 传感 → 处理 →
+        # 输出」的工程方向性。权重按组内元件数放大，小元件组同样守得住。
+        for g, refs_g in anchor_members.items():
+            if len(refs_g) < 1:
+                continue
+            gx = sum(p[r][0] for r in refs_g) / len(refs_g)
+            gy = sum(p[r][1] for r in refs_g) / len(refs_g)
+            c += 1.5 * len(refs_g) * (abs(gx - anchors[g][0])
+                                      + abs(gy - anchors[g][1]))
         # 越界惩罚（有目标尺寸时）
         if target_w and target_h:
             for r in refs:
@@ -259,6 +376,7 @@ def layout_pcb(design, items, seed=42, iterations=2200, target_w=None, target_h=
     cur_c = cost(cur)
     best, best_c = dict(cur), cur_c
     n = len(refs)
+    pitch = max(max(by_ref[r]["w"], by_ref[r]["h"]) + 2.0 for r in refs)
 
     for it in range(iterations):
         # 线性降温
@@ -270,8 +388,9 @@ def layout_pcb(design, items, seed=42, iterations=2200, target_w=None, target_h=
             cand[a], cand[b] = cur[b], cur[a]
         else:
             r = rng.choice(refs)
-            dx = _snap(rng.uniform(-pitch / 2, pitch / 2), GRID_PCB)
-            dy = _snap(rng.uniform(-pitch / 2, pitch / 2), GRID_PCB)
+            # 步长取 pitch/3：分区锚定下允许跨带移动，但不会一步飞穿两个条带
+            dx = _snap(rng.uniform(-pitch / 3, pitch / 3), GRID_PCB)
+            dy = _snap(rng.uniform(-pitch / 3, pitch / 3), GRID_PCB)
             cand[r] = (_snap(cur[r][0] + dx, GRID_PCB),
                        _snap(cur[r][1] + dy, GRID_PCB))
         new_c = cost(cand)
@@ -282,9 +401,9 @@ def layout_pcb(design, items, seed=42, iterations=2200, target_w=None, target_h=
 
     # ---- 严格分离后处理：模拟退火允许软重叠换取更低线长，这里把仍然
     #      重叠的元件沿最小分离轴推开，直到 courtyard 完全不重叠。----
-    gap = 0.6  # 封装之间额外留 0.6mm，供布线通道使用
+    gap = 1.2  # v3.9.1：封装间距 0.6→1.2mm，给布线和丝印留出可读空间
     pos = dict(best)
-    for _ in range(80):
+    for _ in range(150):
         moved = False
         for i, a in enumerate(refs):
             for b in refs[i + 1:]:
@@ -320,11 +439,12 @@ def layout_pcb(design, items, seed=42, iterations=2200, target_w=None, target_h=
     overlaps = sum(1 for i, a in enumerate(refs) for b in refs[i + 1:]
                    if _overlap_area(bxs[a], bxs[b]) > 0.01)
     metrics = {
-        "algorithm": "simulated-annealing",
+        "algorithm": "simulated-annealing-zoned",
         "seed": seed,
         "iterations": iterations,
         "hpwl": round(_hpwl(nets, out), 2),
         "overlaps": overlaps,
         "cost": round(best_c, 2),
+        "group_flow": group_seq,
     }
     return out, metrics
